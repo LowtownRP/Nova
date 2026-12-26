@@ -2123,15 +2123,24 @@ mod binary_asset_tests {
         let b64 = "/9j/4AAQ";
         let raw = decode_base64_strict(b64, 1024).unwrap();
         assert_eq!(&raw[0..3], &[0xFF, 0xD8, 0xFF]);
-        assert!(validate_image_asset_path_and_bytes("projects/cham/assets/ref-1.jpg", &raw).is_ok());
-        // Path outside assets/ forbidden
+        assert!(validate_image_asset_path_and_bytes("projects/demo/assets/ref-1.jpg", &raw).is_ok());
+        assert!(validate_image_asset_path_and_bytes("projects/demo/ref-1.jpg", &raw).is_ok());
+        // Path outside projects/ or with traversal forbidden
         assert_eq!(
-            validate_image_asset_path_and_bytes("projects/cham/ref-1.jpg", &raw),
+            validate_image_asset_path_and_bytes("outside/ref-1.jpg", &raw),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            validate_image_asset_path_and_bytes("projects/demo/../escape.jpg", &raw),
+            Err(StatusCode::FORBIDDEN)
+        );
+        assert_eq!(
+            validate_image_asset_path_and_bytes("projects/demo/.git/ref-1.jpg", &raw),
             Err(StatusCode::FORBIDDEN)
         );
         // Non-image extension rejected
         assert_eq!(
-            validate_image_asset_path_and_bytes("projects/cham/assets/run.sh", &raw),
+            validate_image_asset_path_and_bytes("projects/demo/assets/run.sh", &raw),
             Err(StatusCode::UNSUPPORTED_MEDIA_TYPE)
         );
         // Wrong magic bytes rejected
