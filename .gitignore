@@ -1,0 +1,37 @@
+# Secrets & local environment
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+authorized_keys
+
+# Runtime volumes, databases, user projects & caches
+data/
+workspace/
+backups/
+.nova-cache/
+
+# Build & language artifacts
+target/
+**/target/
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+node_modules/
+dist/
+*.log
+*.tmp
+*.bak
+*.bak*
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

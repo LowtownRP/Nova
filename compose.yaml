@@ -1,0 +1,255 @@
+services:
+  postgres:
+    image: pgvector/pgvector:1.0.0-pg17
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 1g
+    networks:
+      - ai-internal
+
+  redis:
+    image: redis:7.4.12-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "384mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    mem_limit: 512m
+    networks:
+      - ai-internal
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    restart: unless-stopped
+    volumes:
+      - ./data/qdrant:/qdrant/storage
+    mem_limit: 1g
+    networks:
+      - ai-internal
+
+  ollama:
+    image: ollama/ollama:0.40.25
+    restart: unless-stopped
+    environment:
+      - OLLAMA_NUM_PARALLEL=1
+      - OLLAMA_MAX_LOADED_MODELS=2
+      - OLLAMA_KEEP_ALIVE=8m
+      - OLLAMA_FLASH_ATTENTION=1
+      - GOMAXPROCS=4
+      - OMP_NUM_THREADS=4
+    volumes:
+      - ./data/ollama:/root/.ollama
+    mem_limit: 5g
+    cpus: 4.5
+    networks:
+      - ai-internal
+      - ai-egress
+
+  litellm:
+    image: ghcr.io/berriai/litellm@sha256:bbd6a42197374609fba9da8ca2e4a48d96cae2c60662d94ecd4627fe3481bec3
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      - DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    volumes:
+      - ./config/litellm_config.yaml:/app/config.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000", "--num_workers", "1"]
+    mem_limit: 2g
+    networks:
+      - ai-internal
+      - ai-egress
+
+  dev-sandbox:
+    build:
+      context: ./rust-tools
+      dockerfile: Dockerfile.sandbox
+    restart: unless-stopped
+    environment:
+      - SANDBOX_API_KEY=${SANDBOX_API_KEY}
+      - WORKSPACE_DIR=/workspace
+      - CARGO_BUILD_JOBS=5
+      - RUST_LOG=info
+    volumes:
+      - ./workspace:/workspace
+      - ./data/caches/cargo:/opt/caches/cargo:ro
+      - ./data/caches/pip:/opt/caches/pip:ro
+      - ./data/caches/npm:/opt/caches/npm:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=1536m,exec
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    mem_limit: 3072m
+    cpus: 5.0
+    networks:
+      - ai-internal
+
+  rust-tools:
+    build:
+      context: ./rust-tools
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - dev-sandbox
+      - qdrant
+      - litellm
+    environment:
+      - TOOLS_API_KEY=${TOOLS_API_KEY}
+      - SANDBOX_API_KEY=${SANDBOX_API_KEY}
+      - TOOLS_LITELLM_KEY=${TOOLS_LITELLM_KEY}
+      - WORKSPACE_DIR=/workspace
+      - AUDIT_DIR=/var/lib/nova-audit
+      - LITELLM_URL=http://litellm:4000/v1
+      - QDRANT_URL=http://qdrant:6333
+      - SANDBOX_URL=http://dev-sandbox:8201
+      - EMBED_MODEL=embed-local
+      - PLUGINS_CONFIG=/app/config/plugins.json
+      - RUST_LOG=info
+    volumes:
+      - ./workspace:/workspace
+      - ./data/audit:/var/lib/nova-audit
+      - ./data/plugins:/opt/nova-plugins:ro
+      - ./data/vendor:/opt/nova-vendor:ro
+      - ./data/ssh_targets:/opt/nova-ssh:ro
+      - ./config/plugins.json:/app/config/plugins.json:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 384m
+    networks:
+      - ai-internal
+      - ai-egress
+
+  crew-orchestrator:
+    build:
+      context: ./crew-orchestrator
+      dockerfile: Dockerfile
+    init: true
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_healthy
+      litellm:
+        condition: service_started
+      rust-tools:
+        condition: service_started
+      qdrant:
+        condition: service_started
+    environment:
+      - CREW_API_KEY=${CREW_API_KEY}
+      - CREW_LITELLM_KEY=${CREW_LITELLM_KEY}
+      - TOOLS_API_KEY=${TOOLS_API_KEY}
+      - LITELLM_URL=http://litellm:4000/v1
+      - TOOLS_URL=http://rust-tools:8200
+      - REDIS_URL=redis://redis:6379/0
+      - QDRANT_URL=http://qdrant:6333
+      - OLLAMA_URL=http://ollama:11434
+      - VISION_LOCAL_MODEL=qwen3-vl-lxc
+      - EMBED_MODEL=embed-local
+      - CREW_MODEL=openai/coder-free
+      - APPROVAL_TIMEOUT_SECS=${APPROVAL_TIMEOUT_SECS:-900}
+      - MAX_MISSION_TOKENS=${MAX_MISSION_TOKENS:-40000}
+      - MAX_MISSION_COST_USD=${MAX_MISSION_COST_USD:-0.25}
+      - MAX_AUTO_JOB_COST_USD=${MAX_AUTO_JOB_COST_USD:-0.05}
+      - ECO_MODE_DEFAULT=${ECO_MODE_DEFAULT:-false}
+      - OPENROUTER_HARD_FLOOR_USD=${OPENROUTER_HARD_FLOOR_USD:-0.10}
+      - CREDITS_FILE=/var/lib/nova-status/openrouter_credits.json
+      - UI_INTERNAL_URL=http://rust-ui:3000
+      - HOME=/app/data
+      - CREWAI_STORAGE_DIR=/app/data
+      - CREWAI_DISABLE_TELEMETRY=true
+      - CREWAI_TRACING_ENABLED=false
+      - OTEL_SDK_DISABLED=true
+      - ANONYMIZED_TELEMETRY=false
+    volumes:
+      - ./data/crewai:/app/data
+      - ./data/status:/var/lib/nova-status:ro
+      - ./data/vendor:/opt/nova-vendor:ro
+      - ./config/model_tiers.json:/app/config/model_tiers.json:ro
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 2560m
+    networks:
+      - ai-internal
+      - ai-egress
+
+  rust-ui:
+    build:
+      context: ./rust-ui
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      crew-orchestrator:
+        condition: service_started
+      rust-tools:
+        condition: service_started
+      litellm:
+        condition: service_started
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      - UI_ACCESS_TOKEN=${UI_ACCESS_TOKEN}
+      - UI_COOKIE_SECURE=${UI_COOKIE_SECURE:-false}
+      - ECO_MODE_DEFAULT=${ECO_MODE_DEFAULT:-false}
+      - OPENROUTER_HARD_FLOOR_USD=${OPENROUTER_HARD_FLOOR_USD:-0.10}
+      - UI_LITELLM_KEY=${UI_LITELLM_KEY}
+      - CREW_API_KEY=${CREW_API_KEY}
+      - TOOLS_API_KEY=${TOOLS_API_KEY}
+      - LITELLM_URL=http://litellm:4000/v1
+      - CREW_URL=http://crew-orchestrator:8100
+      - TOOLS_URL=http://rust-tools:8200
+      - STATUS_FILE=/var/lib/nova-status/autoupdate_status.json
+      - NOVA_CHAT_DB_URL=postgresql://${NOVA_CHAT_DB_USER}:${NOVA_CHAT_DB_PASSWORD}@postgres:5432/${NOVA_CHAT_DB_NAME}
+      - RUST_LOG=info
+    volumes:
+      - ./data/status:/var/lib/nova-status:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    networks:
+      - ai-internal
+      - ai-local-ingress
+
+networks:
+  ai-internal:
+    internal: true
+  ai-local-ingress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: br-nova-ui
+      com.docker.network.bridge.enable_ip_masquerade: "false"
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+  ai-egress:
+    driver: bridge

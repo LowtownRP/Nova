@@ -1,0 +1,42 @@
+name: Nova CI — Python & Rust Verification
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-syntax-check:
+    name: Python Orchestrator Syntax & Static Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile all Python modules strictly (-W error::SyntaxWarning)
+        run: |
+          python3 -W error::SyntaxWarning -m py_compile crew-orchestrator/*.py
+
+  rust-check:
+    name: Rust Crates (rust-tools, rust-ui, wasm-plugins)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            rust-tools -> target
+            rust-ui -> target
+            wasm-plugins/wasm_custom_auditor -> target
+      - name: Test rust-tools
+        working-directory: rust-tools
+        run: cargo test --locked
+      - name: Test rust-ui
+        working-directory: rust-ui
+        run: cargo test --locked
+      - name: Check wasm_custom_auditor
+        working-directory: wasm-plugins/wasm_custom_auditor
+        run: cargo check --locked

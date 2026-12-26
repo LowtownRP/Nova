@@ -1,0 +1,24 @@
+{
+  "plugins": [
+    {
+      "name": "wasm_custom_auditor",
+      "version": "0.4.0",
+      "kind": "wasm",
+      "enabled": true,
+      "description": "Plugin WebAssembly compilé exécuté via Wasmtime (zéro WASI, zéro réseau, zéro FS, fuel & RAM bornés)",
+      "hooks": ["after_tool"],
+      "capabilities": ["wasm:pure-memory"],
+      "entrypoint": "/opt/nova-plugins/wasm_custom_auditor.wasm"
+    },
+    {
+      "name": "script_post_patch_lint",
+      "version": "0.4.0",
+      "kind": "sandbox",
+      "enabled": true,
+      "description": "Hook post-patch (py_compile, node --check, cargo check, php -l, bash -n, validation JSON/YAML)",
+      "hooks": ["after_patch"],
+      "capabilities": ["exec:sandbox"],
+      "entrypoint": "dev-sandbox::post_patch_lint"
+    }
+  ]
+}

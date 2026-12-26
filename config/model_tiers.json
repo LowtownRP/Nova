@@ -1,0 +1,162 @@
+{
+  "schema_version": "3.0.0",
+  "description": "Registre centralisé Décembre 2026 des tiers modèles Nova (tarifs vérifiés OpenRouter ZDR).",
+  "tiers": {
+    "nova-fast": {
+      "role": "fast_default",
+      "cost_tier": "free",
+      "privacy_tier": "free-standard",
+      "pricing_per_1m_usd": {
+        "in": 0.0,
+        "cached_in": 0.0,
+        "out": 0.0
+      },
+      "max_output_tokens": 32768,
+      "timeout_secs": 120,
+      "supports_tools": true
+    },
+    "nova-coder": {
+      "role": "primary_coder",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.02,
+        "cached_in": 0.014,
+        "out": 0.1
+      },
+      "max_output_tokens": 32768,
+      "timeout_secs": 180,
+      "supports_tools": true
+    },
+    "glm-flash": {
+      "role": "fast_agent_coder",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.037,
+        "cached_in": 0.007,
+        "out": 0.125
+      },
+      "max_output_tokens": 24576,
+      "timeout_secs": 120,
+      "supports_tools": true
+    },
+    "coder-open": {
+      "role": "precision_coder",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.1,
+        "cached_in": 0.01,
+        "out": 0.5
+      },
+      "max_output_tokens": 16384,
+      "timeout_secs": 150,
+      "supports_tools": true
+    },
+    "nova-luna": {
+      "role": "reasoning_specialist",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.1,
+        "cached_in": 0.01,
+        "out": 0.5
+      },
+      "max_output_tokens": 16384,
+      "timeout_secs": 150,
+      "supports_tools": true
+    },
+    "nova-architect": {
+      "role": "escalation_architect",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.45,
+        "cached_in": 0.0,
+        "out": 2.0
+      },
+      "max_output_tokens": 24576,
+      "timeout_secs": 240,
+      "supports_tools": true
+    },
+    "gpt-6-pro": {
+      "role": "frontier_reasoning",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.5,
+        "cached_in": 0.025,
+        "out": 2.5
+      },
+      "max_output_tokens": 24576,
+      "timeout_secs": 210,
+      "supports_tools": true
+    },
+    "gemini-4": {
+      "role": "frontier_multimodal",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.75,
+        "cached_in": 0.037,
+        "out": 3.75
+      },
+      "max_output_tokens": 24576,
+      "timeout_secs": 210,
+      "supports_tools": true
+    },
+    "audit-free": {
+      "role": "auditor",
+      "cost_tier": "free",
+      "privacy_tier": "free-standard",
+      "pricing_per_1m_usd": {
+        "in": 0.0,
+        "cached_in": 0.0,
+        "out": 0.0
+      },
+      "max_output_tokens": 4096,
+      "timeout_secs": 90,
+      "supports_tools": false
+    },
+    "audit-open": {
+      "role": "auditor_paid",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.45,
+        "cached_in": 0.0,
+        "out": 2.0
+      },
+      "max_output_tokens": 16384,
+      "timeout_secs": 180,
+      "supports_tools": true
+    },
+    "smart-cloud": {
+      "role": "frontier_manual",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 2.0,
+        "cached_in": 0.1,
+        "out": 10.0
+      },
+      "max_output_tokens": 16384,
+      "timeout_secs": 210,
+      "supports_tools": true
+    },
+    "fast-cloud": {
+      "role": "fast_paid_manual",
+      "cost_tier": "paid",
+      "privacy_tier": "zdr",
+      "pricing_per_1m_usd": {
+        "in": 0.1,
+        "cached_in": 0.01,
+        "out": 0.5
+      },
+      "max_output_tokens": 16384,
+      "timeout_secs": 120,
+      "supports_tools": true
+    }
+  }
+}

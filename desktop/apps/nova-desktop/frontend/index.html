@@ -1,0 +1,3334 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Nova Desktop v1.4.0</title>
+<style>
+  /* Obsidian Minimalist IDE (style Antigravity, ultra-léger ancien PC : sans flou GPU ni animation continue) */
+  :root{
+    color-scheme:dark;
+    --chrome:#090b10;--canvas:#06080c;--elev:#10141d;--elev2:#161b26;--hover:#1d2433;
+    --border:rgba(255,255,255,.068);--border2:rgba(255,255,255,.118);--text:#eef1f6;--sec:#a3adc0;--muted:#6e788c;
+    --accent:#60a5fa;--accent-hi:#818cf8;--ok:#34d399;--warn:#fbbf24;--err:#f87171;
+    --mono:ui-monospace,SFMono-Regular,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",sans-serif;
+  }
+  *{box-sizing:border-box}
+  @supports not selector(::-webkit-scrollbar){
+    *{scrollbar-width:thin;scrollbar-color:#262d3d transparent}
+  }
+  ::-webkit-scrollbar{width:5px;height:5px}
+  ::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(148,163,184,.24);border-radius:99px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(148,163,184,.42)}
+  ::-webkit-scrollbar-button{display:none;width:0;height:0}
+  ::-webkit-scrollbar-corner{background:transparent}
+  option{background:#111520;color:var(--text)}
+  body{margin:0;font-family:var(--sans);background:var(--chrome);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden;font-size:13px}
+  button,input,select,textarea{font-family:inherit;color:var(--text);background:var(--elev);border:1px solid var(--border2);border-radius:8px;font-size:12.5px}
+  button{cursor:pointer;padding:5px 10px;font-weight:500;display:inline-flex;align-items:center;gap:5px}
+  button:hover{background:var(--hover);border-color:#3a3f4d}
+  button.ghost{background:transparent;border-color:transparent;color:var(--sec);padding:5px 7px}
+  button.ghost:hover{background:var(--elev2);color:var(--text)}
+  button.primary{background:#2563eb;border-color:#3b82f6;color:#fff}
+  button.primary:hover{background:#1d4ed8}
+  button.ok{background:#065f46;border-color:#10b981;color:#ecfdf5}
+  button.warn{background:#78350f;border-color:#d97706;color:#fffbeb}
+  button.danger{background:#7f1d1d;border-color:#ef4444;color:#fef2f2}
+  .spacer{flex:1}
+  .hidden{display:none!important}
+
+  button:disabled{opacity:.55;cursor:default}
+  #parallel{margin:10px 14px 0;padding:7px 12px;display:flex;align-items:center;gap:12px;flex-shrink:0;border-radius:10px;background:#141e31;border:1px solid #263959;color:#d4e4ff}
+  #parallel-label{white-space:nowrap;font-weight:600;max-width:38%;overflow:hidden;text-overflow:ellipsis}
+  #parallel-info{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#aec2df}
+  #parallel-open{background:transparent;color:#9ac8ff;border:none;white-space:nowrap}
+  .mode-tab.running::after,.mode-tab.unread::after{content:"";height:7px;width:7px;border-radius:50%;background:#7ab8ff}
+  .mode-tab.unread::after{background:#45dfaf}
+  .crumb{min-width:0} #crumb-thread{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  /* Top chrome bar + global Chat / Dev mode switch */
+  .topbar{height:44px;display:flex;align-items:center;gap:6px;padding:0 10px;background:var(--chrome);flex-shrink:0}
+  .brand{font-weight:700;font-size:13px;color:var(--text);letter-spacing:.3px;display:inline-flex;align-items:center;gap:6px}
+  .brand-spark{color:var(--accent);font-size:14px}
+  .mode-switch{display:inline-flex;align-items:center;background:var(--canvas);border:1px solid var(--border2);border-radius:10px;padding:2px;margin-left:8px;gap:2px}
+  .mode-tab{border:none;background:transparent;color:var(--sec);padding:4px 12px;border-radius:8px;font-size:12px;font-weight:600}
+  .mode-tab:hover{color:var(--text);background:var(--elev)}
+  .mode-tab.active{background:var(--elev2);color:var(--text);border:1px solid #353b4a}
+  .crumb{display:inline-flex;align-items:center;gap:6px;color:var(--sec);font-size:12.5px;margin-left:6px}
+  .crumb select{background:transparent;border-color:transparent;color:var(--text);font-weight:600;padding:3px 6px}
+  .crumb select:hover{background:var(--elev2)}
+  .crumb-sep{color:var(--muted)}
+
+  /* Banners */
+  .banner{padding:6px 14px;display:flex;align-items:center;gap:10px;font-size:12px;border-bottom:1px solid var(--border);flex-shrink:0}
+  .banner.update{background:#0f2136;border-bottom-color:#1d4ed8;color:#dbeafe}
+  .banner.warn-cat{background:#241908;border-bottom-color:#92400e;color:#fde68a}
+  .banner.approval{background:#291a07;border-bottom-color:#d97706;color:#fef3c7}
+
+  /* Shell layout */
+  .shell{flex:1;display:flex;min-height:0;padding:0 8px 6px 0;gap:8px}
+  .sidebar{width:236px;display:flex;flex-direction:column;padding:4px 8px 6px 10px;gap:6px;min-height:0;flex-shrink:0;contain:layout style}
+  .new-conv-btn{width:100%;justify-content:flex-start;padding:8px 11px;border-radius:10px;background:var(--elev);border:1px solid var(--border2);font-weight:600}
+  .nav-link{width:100%;justify-content:flex-start;padding:6px 9px;border-radius:8px;background:transparent;border:none;color:var(--sec);font-size:12.5px}
+  .nav-link:hover{background:var(--elev);color:var(--text)}
+  .side-sec-hdr{font-size:11px;color:var(--muted);padding:6px 8px 2px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .side-hdr-acts{display:inline-flex;align-items:center;gap:4px}
+  .side-hdr-btn{padding:1px 6px;font-size:10.5px;border-radius:6px;color:var(--muted);background:transparent;border:1px solid transparent}
+  .side-hdr-btn:hover{color:var(--text);background:var(--elev);border-color:var(--border2)}
+  .side-hdr-btn.armed{color:#fef2f2;background:#7f1d1d;border-color:#ef4444}
+  .side-scroll{flex:1;overflow-y:auto;overflow-x:hidden;min-height:0;display:flex;flex-direction:column;gap:2px;padding-right:2px}
+  .side-row{padding:6px 8px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--sec);font-size:12.5px}
+  .side-row:hover{background:var(--elev);color:var(--text)}
+  .side-row.active{background:var(--elev2);color:var(--text);border:1px solid var(--border2)}
+  .side-row-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .side-row-meta{font-size:11px;color:var(--muted);flex-shrink:0}
+  .side-row-del{opacity:0;padding:0 5px;height:20px;min-width:20px;justify-content:center;border-radius:6px;background:transparent;border:1px solid transparent;color:var(--muted);font-size:12px;line-height:1;flex-shrink:0}
+  .side-row:hover .side-row-del,.side-row:focus-within .side-row-del,.side-row-del.armed{opacity:1}
+  .side-row-del:hover{color:#fca5a5;background:#3b1114;border-color:#7f1d1d}
+  .side-footer{padding-top:6px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:3px}
+
+  /* Center conversation canvas */
+  .canvas-wrap{flex:1;min-width:0;min-height:0;background:var(--canvas);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;position:relative;contain:layout style}
+  .chat-scroll{flex:1;overflow:auto;padding:22px 24px 12px;min-height:0}
+  .chat-col{max-width:820px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+
+  .msg-row{display:flex;flex-direction:column;contain:content}
+  .msg-row.user{align-items:flex-end}
+  .msg-bubble{max-width:84%;background:var(--elev);border:1px solid var(--border2);border-radius:14px;padding:11px 15px;line-height:1.5;color:var(--text)}
+  .msg-row.assistant .msg-bubble{max-width:100%;background:transparent;border:none;padding:2px 2px}
+  .msg-meta{font-size:11px;color:var(--muted);font-family:var(--mono);display:flex;align-items:center;gap:8px;margin-bottom:5px;flex-wrap:wrap}
+  .msg-actions{display:flex;align-items:center;gap:6px;margin-top:6px}
+  .msg-actions button{font-size:11px;padding:3px 7px;color:var(--muted);background:transparent;border-color:transparent}
+  .msg-actions button:hover{color:var(--text);background:var(--elev)}
+  pre{margin:0;white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12px;line-height:1.5}
+  .msg-row.user pre{font-family:var(--sans);font-size:13.5px}
+  .chat-prose{font-family:var(--sans);font-size:13.5px;line-height:1.62;color:var(--text);white-space:pre-wrap;word-break:break-word}
+  .chat-prose p{margin:0 0 8px}
+  .chat-prose p:last-child{margin-bottom:0}
+  .chat-prose code{font-family:var(--mono);font-size:12px;background:var(--elev2);border:1px solid var(--border2);border-radius:5px;padding:1px 5px}
+  .chat-prose pre.code-blk{background:var(--elev);border:1px solid var(--border2);border-radius:10px;padding:10px 12px;margin:8px 0;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.48}
+  .typing-hint{color:var(--muted);font-style:italic}
+
+  /* Antigravity-style collapsible live Dev activity pill-card (0 CSS animation, pure 1s JS timer) */
+  .activity-strip{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;cursor:pointer;user-select:none;color:var(--sec);font-size:12.5px;background:var(--elev);border:1px solid var(--border2);border-left:2px solid var(--accent);margin:2px 0 8px;max-width:100%;transition:border-color .12s,background .12s}
+  .activity-strip.done{border-left-color:var(--ok)}
+  .activity-strip.err{border-left-color:var(--err)}
+  .activity-strip:hover{background:var(--elev2);border-color:rgba(96,165,250,.36)}
+  .act-dot{width:7px;height:7px;border-radius:99px;background:var(--accent);flex-shrink:0}
+  .activity-strip.done .act-dot{background:var(--ok)}
+  .activity-strip.err .act-dot{background:var(--err)}
+  .act-verb{color:var(--text);font-weight:600;flex-shrink:0}
+  .act-detail{color:var(--sec);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+  .act-timer{color:var(--muted);font-family:var(--mono);font-size:11px;background:var(--canvas);border:1px solid var(--border);border-radius:6px;padding:1px 6px;flex-shrink:0}
+  .act-chev{color:var(--muted);font-size:13px;flex-shrink:0}
+  .act-log-box{background:var(--elev);border:1px solid var(--border2);border-radius:10px;padding:10px 12px;margin:0 0 10px;max-height:260px;overflow:auto;font-family:var(--mono);font-size:11.5px;color:var(--sec);line-height:1.48}
+  .nova-feed{display:flex;flex-direction:column;gap:4px;margin:4px 0 8px;padding:8px 10px;background:rgba(16,20,28,.72);border:1px solid var(--border);border-radius:10px;max-height:210px;overflow:auto}
+  .nova-feed-row{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.42;color:var(--sec);padding:2px 4px;border-radius:6px}
+  .nova-feed-row.latest{color:var(--text);background:rgba(56,189,248,.07)}
+  .nova-feed-ic{flex-shrink:0;width:18px;text-align:center;font-size:12px}
+  .nova-feed-tag{flex-shrink:0;font-family:var(--mono);font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--elev2);color:var(--accent);text-transform:uppercase;letter-spacing:.4px}
+  .nova-feed-tag.ok{color:var(--ok);background:#052e22}
+  .nova-feed-tag.warn{color:var(--warn);background:#2d1c06}
+  .nova-feed-txt{flex:1;min-width:0;word-break:break-word}
+  .sb-sync{color:var(--ok);font-family:var(--mono);font-size:11px}
+  .sb-sync.busy{color:var(--warn)}
+  .domain-bar{display:flex;flex-wrap:wrap;gap:5px;padding-bottom:4px;border-bottom:1px solid var(--border)}
+  .domain-chip{background:rgba(255,255,255,.025);border:1px solid var(--border);border-radius:99px;padding:3px 9px;font-size:11px;color:var(--sec);font-weight:500;transition:background .12s,border-color .12s,color .12s}
+  .domain-chip:hover{background:var(--elev2);border-color:rgba(96,165,250,.4);color:var(--text)}
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-bottom:10px}
+  .kpi-tile{background:var(--elev);border:1px solid var(--border2);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}
+  .kpi-lbl{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+  .kpi-val{font-size:15px;font-weight:700;font-family:var(--mono);color:var(--text)}
+  .diff-hdr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap}
+  .diff-stats{display:inline-flex;gap:5px;font-family:var(--mono);font-size:11px;font-weight:600}
+
+  /* Multi-agent orchestrator pipeline pills & Web search sources */
+  .orch-bar{display:flex;flex-wrap:wrap;align-items:center;gap:5px;margin:0 0 8px}
+  .orch-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:99px;font-size:11px;font-family:var(--mono);background:var(--elev);border:1px solid var(--border2);color:var(--sec)}
+  .orch-pill.done{border-color:#065f46;color:var(--ok);background:#052e22}
+  .orch-pill.running{border-color:#1d4ed8;color:var(--accent);background:#0f2136}
+  .orch-arrow{color:var(--muted);font-size:11px}
+  .sources-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .source-link{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:8px;background:var(--elev);border:1px solid var(--border2);color:var(--accent);text-decoration:none;font-size:11.5px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .source-link:hover{background:var(--hover);border-color:#3a3f4d}
+
+  /* Floating Composer card */
+  .composer-outer{padding:6px 20px 14px;flex-shrink:0;position:relative}
+  .composer-card{max-width:820px;margin:0 auto;background:var(--elev);border:1px solid var(--border2);border-radius:14px;padding:10px 12px 8px;display:flex;flex-direction:column;gap:7px;position:relative}
+  .composer-card:focus-within{border-color:rgba(96,165,250,.48);box-shadow:0 0 0 1px rgba(96,165,250,.18)}
+  .composer-card.drag-over{border-color:var(--accent);background:#121824}
+  .chips-bar{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+  .chip{display:inline-flex;align-items:center;gap:5px;background:var(--elev2);border:1px solid var(--border2);border-radius:99px;padding:2px 8px;font-size:11px;font-family:var(--mono);color:var(--sec)}
+  .img-chip{display:inline-flex;align-items:center;gap:6px;background:var(--elev2);border:1px solid var(--border2);border-radius:10px;padding:3px 7px 3px 3px;font-size:11px;font-family:var(--mono);color:var(--sec)}
+  .img-chip img{width:28px;height:28px;object-fit:cover;border-radius:6px;display:block}
+  .msg-imgs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:7px}
+  .msg-imgs img{max-width:180px;max-height:120px;border-radius:8px;border:1px solid var(--border2);object-fit:cover;display:block}
+  .chip-x{cursor:pointer;color:var(--muted);font-weight:700}
+  .chip-x:hover{color:var(--err)}
+  .composer-ta{width:100%;min-height:46px;max-height:150px;background:transparent;border:none;outline:none;resize:none;color:var(--text);font-size:13px;line-height:1.45;padding:2px 2px}
+  .composer-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .pill-btn{background:transparent;border:1px solid transparent;border-radius:99px;padding:4px 9px;font-size:12px;color:var(--sec)}
+  .pill-btn:hover{background:var(--elev2);color:var(--text);border-color:var(--border2)}
+  .pill-btn.active-pill{background:var(--elev2);border-color:var(--border2);color:var(--text)}
+  .pill-btn.eco-on{background:#052e22;border-color:#065f46;color:var(--ok)}
+  .pill-btn.eco-off{background:#2d1c06;border-color:#92400e;color:var(--warn)}
+  .mode-sel{background:transparent;border:1px solid transparent;border-radius:99px;padding:4px 8px;font-size:12px;color:var(--sec)}
+  .mode-sel:hover{background:var(--elev2);color:var(--text)}
+  .send-circle{width:32px;height:32px;border-radius:99px;padding:0;justify-content:center;background:#eceef2;color:#090b0f;border:none;font-size:14px;font-weight:700}
+  .send-circle:hover{background:#fff}
+  .stop-circle{width:32px;height:32px;border-radius:99px;padding:0;justify-content:center;background:#dc2626;color:#fff;border:none;font-size:12px}
+
+  /* Floating Popovers: Advanced Model Picker + Usage Card */
+  .popover-stack{position:absolute;bottom:100%;left:0;margin-bottom:8px;display:flex;gap:8px;align-items:flex-end;z-index:60}
+  .pop-card{width:315px;background:var(--elev);border:1px solid var(--border2);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:2px}
+  .pop-hdr{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 6px;font-size:12px;color:var(--sec);font-weight:600}
+  .pop-sep{height:1px;background:var(--border2);margin:5px 4px}
+  .pop-group{font-size:10.5px;color:var(--muted);padding:4px 8px 2px;text-transform:uppercase;letter-spacing:.5px}
+  .model-row{padding:7px 9px;border-radius:8px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px}
+  .model-row:hover{background:var(--hover)}
+  .model-row.selected{background:var(--elev2)}
+  .model-row-l{display:flex;align-items:center;gap:7px;min-width:0}
+  .model-row-r{display:flex;align-items:center;gap:5px;flex-shrink:0}
+  .tag{font-size:10px;padding:1px 6px;border-radius:99px;font-weight:600;font-family:var(--mono)}
+  .tag.free,.tag.zdr,.tag.local,.tag.active,.tag.ok{background:#052e22;color:var(--ok)}
+  .tag.free-standard,.tag.paid,.tag.standby_paid,.tag.rate_limited_429,.tag.warn{background:#2d1c06;color:var(--warn)}
+  .tag.removed_404,.tag.blocked_floor,.tag.unavailable,.tag.err{background:#3b1114;color:var(--err)}
+
+  .usage-card{width:275px;background:var(--elev);border:1px solid var(--border2);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px}
+  .usage-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .usage-lbl{font-size:12px;color:var(--text)}
+  .usage-sub{font-size:11px;color:var(--muted)}
+  .usage-val{display:flex;align-items:center;gap:6px;font-family:var(--mono);font-size:12px;font-weight:600}
+
+  .at-pop{position:absolute;bottom:100%;left:10px;margin-bottom:8px;width:360px;max-height:220px;overflow:auto;background:var(--elev);border:1px solid var(--border2);border-radius:10px;padding:6px;z-index:65}
+
+  /* Collapsible Right Inspector Pane + Sandboxed Preview + Drag Splitter + Fullscreen + Welcome */
+  .split-handle{width:8px;margin:0 -4px;cursor:col-resize;flex-shrink:0;position:relative;z-index:8;user-select:none}
+  .split-handle::after{content:"";position:absolute;top:14px;bottom:14px;left:3px;width:2px;border-radius:2px;background:transparent;transition:background .12s}
+  .split-handle:hover::after,.split-handle.dragging::after{background:#3b82f6}
+  .inspector{width:430px;min-width:320px;max-width:74vw;min-height:0;background:var(--canvas);border:1px solid var(--border);border-radius:12px;display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;contain:layout style}
+  .inspector.preview-fullscreen{position:fixed;inset:46px 10px 28px 10px;width:auto!important;max-width:none;z-index:55;border-color:#355078;box-shadow:0 12px 44px rgba(0,0,0,.78)}
+  .welcome-screen{max-width:780px;margin:22px auto 12px;padding:10px 8px;display:flex;flex-direction:column;align-items:center;gap:13px;text-align:center}
+  .welcome-title{font-size:23px;font-weight:700;letter-spacing:-.01em;color:var(--text);display:flex;align-items:center;gap:9px}
+  .welcome-sub{font-size:13px;color:var(--sec);max-width:590px;line-height:1.55}
+  .welcome-badges{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+  .welcome-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;width:100%;margin-top:4px}
+  .welcome-card{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;padding:12px 14px;border-radius:12px;background:var(--elev);border:1px solid var(--border2);color:var(--text);cursor:pointer;transition:border-color .12s,background .12s}
+  .welcome-card:hover{background:var(--hover);border-color:rgba(96,165,250,.42)}
+  .welcome-card-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+  .welcome-card-t{font-size:12.5px;font-weight:600;color:var(--text)}
+  .welcome-card-d{font-size:11.5px;color:var(--muted);line-height:1.42}
+  .tabs{display:flex;gap:2px;padding:6px 8px;background:var(--chrome);border-bottom:1px solid var(--border);flex-wrap:wrap}
+  .tab{font-size:11.5px;padding:4px 8px;background:transparent;border:1px solid transparent;border-radius:6px;color:var(--muted)}
+  .tab.active{background:var(--elev2);border-color:var(--border2);color:var(--text)}
+  .scroll{flex:1;overflow:auto;padding:10px;min-height:0}
+  .preview-pane{flex:1;display:flex;flex-direction:column;min-height:0;padding:8px;gap:8px}
+  .preview-bar{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .preview-bar select{flex:1;min-width:110px;padding:4px 6px;font-size:12px}
+  .preview-sec-note{font-size:10.5px;font-family:var(--mono);color:var(--ok);background:#052e22;border:1px solid #065f46;border-radius:6px;padding:3px 7px}
+  .preview-stage{flex:1;min-height:0;background:#111318;border:1px solid var(--border2);border-radius:8px;display:flex;justify-content:center;overflow:auto;padding:6px}
+  .preview-frame{width:100%;height:100%;border:none;border-radius:6px;background:#fff}
+  
+  /* Antigravity-style Live Task Checklist Card */
+  .plan-card{background:rgba(255,255,255,.025);border:1px solid rgba(255,255,255,.09);border-radius:12px;padding:11px 14px;margin:4px 0 6px;display:flex;flex-direction:column;gap:7px}
+  .plan-step{display:flex;align-items:center;gap:10px;font-size:12.5px;line-height:1.35;color:var(--muted)}
+  .plan-step.in_progress{color:#f3f5fa;font-weight:500}
+  .plan-step.done{color:#cbd5e1}
+  .plan-step.failed{color:var(--err)}
+  .plan-ic{width:15px;height:15px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;font-size:12px}
+  .plan-dots{display:grid;grid-template-columns:repeat(2,3.5px);gap:2.5px;width:10px;height:10px}
+  .plan-dots i{display:block;width:3.5px;height:3.5px;border-radius:50%;background:#93c5fd;animation:pdot 1.2s ease-in-out infinite}
+  .plan-dots i:nth-child(2){animation-delay:.18s} .plan-dots i:nth-child(3){animation-delay:.36s} .plan-dots i:nth-child(4){animation-delay:.54s}
+  @keyframes pdot{0%,100%{opacity:.28;transform:scale(.82)}50%{opacity:1;transform:scale(1.15)}}
+  .plan-circle{width:11px;height:11px;border-radius:50%;border:1.5px solid rgba(255,255,255,.26);display:inline-block}
+  .plan-check{color:#34d399;font-weight:700;font-size:13px}
+  .plan-fail{color:#fb7185;font-weight:700;font-size:12px}
+  /* Chromium QA Proof Card */
+  .qa-card{display:flex;align-items:center;gap:10px;background:rgba(16,185,129,.06);border:1px solid rgba(16,185,129,.28);border-radius:10px;padding:7px 10px;margin:4px 0}
+  .qa-card.fail{background:rgba(244,63,94,.07);border-color:rgba(244,63,94,.32)}
+  .qa-thumb{width:76px;height:48px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,.14);cursor:pointer;flex-shrink:0}
+  .qa-meta{display:flex;flex-direction:column;gap:2px;font-size:11.5px;min-width:0;flex:1}
+  .qa-meta strong{color:#e2e8f0;font-size:12px}
+  .qa-meta span{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* Built-in Nova Browser URL bar */
+  .browser-nav{display:flex;align-items:center;gap:4px;background:var(--elev);border:1px solid var(--border2);border-radius:8px;padding:3px 5px}
+  .browser-nav button{padding:3px 7px;font-size:12px;border-radius:6px}
+  .browser-url{flex:1;min-width:120px;background:transparent;border:none;color:var(--text);font-family:var(--mono);font-size:11.5px;padding:4px 6px;outline:none}
+  .qa-overlay{position:absolute;inset:8px;background:rgba(9,11,16,.96);border:1px solid var(--border2);border-radius:8px;z-index:12;display:flex;flex-direction:column;padding:10px;gap:8px;overflow:auto}
+  .qa-overlay img{max-width:100%;border-radius:6px;border:1px solid var(--border2)}
+
+  .preview-frame.mobile{width:375px;max-width:100%;border:1px solid #353b4a}
+  .card{border:1px solid var(--border);background:var(--elev);border-radius:8px;padding:8px 10px;margin-bottom:8px;contain:content}
+  .diff-add{color:var(--ok)} .diff-del{color:var(--err)} .diff-hdr{color:var(--accent);font-weight:700}
+  .more-btn{margin-top:6px;font-size:11px;padding:3px 8px}
+
+  /* Status bar */
+  .statusbar{height:24px;padding:0 12px;font-size:11px;font-family:var(--mono);color:var(--muted);background:var(--chrome);display:flex;align-items:center;gap:14px;flex-shrink:0;overflow:hidden}
+  .sb-click{cursor:pointer}
+  .sb-click:hover{color:var(--text)}
+
+  /* Modals */
+  .modal{position:fixed;inset:0;background:rgba(5,6,8,.88);display:flex;align-items:center;justify-content:center;z-index:90}
+  .modal-box{width:520px;max-width:92vw;max-height:86vh;overflow:auto;background:var(--elev);border:1px solid var(--border2);border-radius:14px;padding:18px;display:flex;flex-direction:column;gap:10px}
+  .modal-box textarea{min-height:220px;font-family:var(--mono);font-size:12px;padding:10px}
+  .modal-box input{padding:7px 10px}
+  .dot{width:7px;height:7px;border-radius:99px;display:inline-block;background:var(--muted)}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.err{background:var(--err)}
+</style>
+</head>
+<body>
+
+<!-- Modals -->
+<div id="setup-modal" class="modal hidden">
+  <div class="modal-box" style="width:450px">
+    <div id="setup-brand" class="brand"><span class="brand-spark">✦</span> Nova Desktop v1.4.0 — Connexion VPS</div>
+    <div style="font-size:12px;color:var(--muted)">Profil &amp; token chiffrés dans Windows Credential Manager (aucun secret en clair).</div>
+    <select id="cfg-mode">
+      <option value="ssh_tunnel">Tunnel SSH intégré (compte restreint nova-tunnel)</option>
+      <option value="tailscale">Tailscale / URL privée HTTPS ou HTTP</option>
+    </select>
+    <div id="tailscale-fields" class="hidden">
+      <input id="cfg-url" style="width:100%" placeholder="http://100.x.y.z:3000 ou https://nova.tailnet.ts.net" />
+    </div>
+    <div id="ssh-fields" style="display:flex;gap:6px">
+      <input id="cfg-ssh-user" style="width:110px" value="nova-tunnel" placeholder="nova-tunnel" />
+      <input id="cfg-ssh-host" style="flex:1" placeholder="IP ou domaine du VPS" />
+      <input id="cfg-ssh-port" style="width:70px" type="number" value="22" />
+    </div>
+    <input id="cfg-token" type="password" placeholder="UI_ACCESS_TOKEN (laisser vide si déjà enregistré)" />
+    <div style="display:flex;gap:8px">
+      <button id="btn-connect" class="primary" style="flex:1;justify-content:center">Tester &amp; Connecter</button>
+      <button id="btn-close-setup">Fermer</button>
+    </div>
+    <div id="cfg-status" style="font-size:11.5px;font-family:var(--mono);color:var(--muted)"></div>
+  </div>
+</div>
+
+<div id="novamd-modal" class="modal hidden">
+  <div class="modal-box" style="width:620px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span class="brand">📝 NOVA.md — Conventions du projet</span>
+      <button id="btn-novamd-gen" class="ok">✨ Générer depuis Repo Map (0 €)</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted)">Injecté automatiquement dans chaque mission Dev du projet (filtré [REDACTED_SECRET] sur free-standard).</div>
+    <textarea id="novamd-editor"></textarea>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <span id="novamd-status" style="font-size:11.5px;color:var(--muted);flex:1;align-self:center"></span>
+      <button id="btn-novamd-save" class="primary">💾 Enregistrer NOVA.md</button>
+      <button id="btn-novamd-close">Fermer</button>
+    </div>
+  </div>
+</div>
+
+<div id="commit-modal" class="modal hidden">
+  <div class="modal-box">
+    <div class="brand">✓ Committer sur le projet actif</div>
+    <div id="commit-branch" style="font-size:12px;font-family:var(--mono);color:var(--accent)"></div>
+    <div id="commit-files" style="max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:3px"></div>
+    <input id="commit-msg" placeholder="Message de commit (ex: feat: page web avec preview)" />
+    <div id="commit-status" style="font-size:11.5px;font-family:var(--mono);color:var(--muted)"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button id="btn-commit-confirm" class="ok">✓ Confirmer le commit</button>
+      <button id="btn-commit-close">Annuler</button>
+    </div>
+  </div>
+</div>
+
+<div id="project-modal" class="modal hidden">
+  <div class="modal-box" style="width:580px">
+    <div class="brand">📁 Projets &amp; Dossier local PC</div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:6px">1. Créer un nouveau projet (directement sur ton PC)</div>
+      <div style="display:flex;gap:6px">
+        <input id="new-proj-name" style="flex:1" placeholder="ex: mon-site-web ou Mon Projet" />
+        <button id="btn-proj-create" class="primary">Créer</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11.5px;color:var(--sec);cursor:pointer">
+        <input id="chk-create-local" type="checkbox" checked />
+        <span>Créer ce dossier directement sur mon PC et y écrire tous les fichiers automatiquement</span>
+      </label>
+      <div id="create-parent-row" style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">
+        <span style="font-size:11px;color:var(--muted)">Emplacement PC :</span>
+        <span id="create-parent-path" style="font-size:11px;font-family:var(--mono);color:var(--accent);flex:1;word-break:break-all">Bureau (par défaut)</span>
+        <button id="btn-pick-parent-dir" type="button" style="font-size:11px;padding:3px 8px">📂 Emplacement…</button>
+      </div>
+      <div id="proj-create-preview" style="font-size:11px;font-family:var(--mono);color:var(--muted);margin-top:5px"></div>
+      <div id="proj-create-status" style="font-size:11.5px;font-family:var(--mono);margin-top:4px"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:6px">2. Ouvrir un dossier déjà existant sur ton PC (1 clic)</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:8px">
+        Choisis n'importe quel dossier sur ton Bureau ou ailleurs : Nova le lie immédiatement et y écrit automatiquement tous les fichiers développés.
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <button id="btn-pick-folder" class="primary">📂 Choisir un dossier sur mon PC</button>
+        <button id="btn-open-local-folder" class="ghost hidden">↗ Ouvrir dans l'Explorateur</button>
+      </div>
+      <div id="local-folder-path" style="font-size:11.5px;font-family:var(--mono);color:var(--accent);margin-top:8px;word-break:break-all">Aucun dossier sélectionné</div>
+      <div id="local-folder-actions" class="hidden" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+        <button id="btn-sync-vps-to-pc" class="ok">⬇ Forcer la synchro → ce dossier PC</button>
+        <button id="btn-import-folder-to-vps">⬆ Re-importer ce dossier → VPS</button>
+      </div>
+      <label id="auto-sync-wrap" class="hidden" style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:11.5px;color:var(--sec);cursor:pointer">
+        <input id="chk-auto-sync" type="checkbox" checked />
+        <span>Écrire automatiquement chaque fichier généré par Nova dans ce dossier PC</span>
+      </label>
+      <div id="local-folder-status" style="font-size:11.5px;font-family:var(--mono);color:var(--muted);margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:6px">3. Importer quelques fichiers isolés</div>
+      <div style="font-size:11.5px;color:var(--muted);margin-bottom:6px">Fichiers texte (.env*, *.key, *.pem et .git/ bloqués automatiquement).</div>
+      <input id="import-files-input" type="file" multiple />
+      <div id="import-status" style="font-size:11.5px;font-family:var(--mono);color:var(--muted);margin-top:6px"></div>
+    </div>
+
+    <div style="display:flex;justify-content:flex-end"><button id="btn-proj-close">Fermer</button></div>
+  </div>
+</div>
+
+<div id="diag-modal" class="modal hidden">
+  <div class="modal-box" style="width:580px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <span class="brand">🩺 Diagnostic 1 clic (0 €)</span>
+      <button id="btn-diag-rerun">↻ Relancer</button>
+    </div>
+    <div id="diag-content" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div style="display:flex;justify-content:flex-end"><button id="btn-diag-close">Fermer</button></div>
+  </div>
+</div>
+
+<div id="palette-modal" class="modal hidden">
+  <div class="modal-box" style="width:460px">
+    <div class="brand">⌘ Palette de commandes (Ctrl+K)</div>
+    <input id="palette-input" placeholder="Rechercher une action..." />
+    <div id="palette-list" style="display:flex;flex-direction:column;gap:2px"></div>
+  </div>
+</div>
+
+<!-- Top Chrome with Global Chat | Dev Switch -->
+<div class="topbar">
+  <button id="btn-toggle-sidebar" class="ghost" title="Afficher/Masquer barre latérale">☰</button>
+  <span id="app-brand" class="brand"><span class="brand-spark">✦</span> Nova v1.4.0</span>
+
+  <div class="mode-switch" role="tablist" aria-label="Mode Nova">
+    <button id="btn-app-mode-chat" class="mode-tab" role="tab">💬 Chat</button>
+    <button id="btn-app-mode-dev" class="mode-tab active" role="tab">🛠 Dev</button>
+  </div>
+
+  <div id="dev-crumb" class="crumb">
+    <span class="crumb-sep">/</span>
+    <select id="project-select" title="Projet actif"></select>
+    <span class="crumb-sep">/</span>
+    <span id="crumb-thread" style="color:var(--text)">Nouvelle conversation</span>
+  </div>
+  <span id="chat-crumb" class="crumb hidden">
+    <span class="tag free">Nova Chat · Lecture seule · Web gratuit</span>
+  </span>
+
+  <span class="spacer"></span>
+  <button id="btn-open-folder-top" class="ghost dev-only hidden" title="Ouvrir le dossier PC lié dans l'Explorateur Windows">📁 Ouvrir PC</button>
+  <button id="btn-local-sync-top" class="ghost dev-only hidden" title="Synchroniser le projet actif vers ton dossier PC lié">⬇ Sync PC</button>
+  <button id="btn-open-novamd" class="ghost dev-only" title="Conventions projet NOVA.md">📝 NOVA.md</button>
+  <button id="btn-open-commit" class="ghost dev-only" title="Committer modifications Git">✓ Commit</button>
+  <button id="btn-export-audit" class="ghost dev-only" title="Exporter rapport d'audit Markdown sur PC">⬇ Audit .md</button>
+  <button id="btn-open-diag" class="ghost" title="Diagnostic complet 1 clic">🩺 Diag</button>
+  <button id="btn-check-update" class="ghost" title="Vérifier les mises à jour signées">↻ MAJ</button>
+  <button id="btn-toggle-inspector" class="ghost dev-only" title="Afficher/Masquer inspecteur (Preview / Diffs / Terminal)">◫</button>
+</div>
+
+<div id="update-banner" class="banner update hidden">
+  <span id="update-text" style="flex:1;font-family:var(--mono)"></span>
+  <button id="btn-install-update" class="ok">Télécharger &amp; Redémarrer</button>
+  <button id="btn-dismiss-update" class="ghost">Plus tard</button>
+</div>
+
+<div id="catalog-banner" class="banner warn-cat hidden">
+  <span id="catalog-text" style="flex:1;font-family:var(--mono)"></span>
+  <button id="btn-dismiss-catalog" class="ghost">✕</button>
+</div>
+
+<div id="approval-banner" class="banner approval hidden">
+  <span id="approval-text" style="flex:1;font-family:var(--mono)"></span>
+  <button id="btn-approve-yes" class="ok">✓ Approuver</button>
+  <button id="btn-approve-no" class="danger">✕ Refuser</button>
+</div>
+
+<!-- Main 3-Zone Obsidian Shell -->
+<div class="shell">
+  <aside id="sidebar" class="sidebar">
+    <button id="btn-new-thread" class="new-conv-btn">+ Nouvelle discussion</button>
+    <button id="btn-open-project-modal" class="nav-link dev-only">📁 Projet / Dossier PC</button>
+    <button id="btn-repo-map" class="nav-link dev-only">🗺 Repo Map</button>
+    <button id="btn-audit" class="nav-link dev-only">🛡 Audit Sécurité + WASM</button>
+    <button id="btn-open-preview-side" class="nav-link dev-only">🌐 Ouvrir Preview Web</button>
+    <button id="btn-palette" class="nav-link">⌘ Palette (Ctrl+K)</button>
+
+    <div class="side-sec-hdr dev-only">
+      <span>Missions</span>
+      <span class="side-hdr-acts">
+        <button id="btn-clear-missions" type="button" class="side-hdr-btn" title="Effacer les missions terminées/échouées du projet">Nettoyer</button>
+        <button id="btn-reload-missions" type="button" class="ghost" style="padding:1px 5px;font-size:11px" title="Rafraîchir">↻</button>
+      </span>
+    </div>
+    <div id="jobs-list" class="dev-only" style="max-height:22%;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:2px;padding-right:2px"></div>
+
+    <div class="side-sec-hdr">
+      <span id="threads-sec-title">Discussions Dev</span>
+      <span class="side-hdr-acts">
+        <button id="btn-clear-threads" type="button" class="side-hdr-btn" title="Supprimer les discussions affichées">Nettoyer</button>
+        <span id="threads-count" style="font-size:10px"></span>
+      </span>
+    </div>
+    <div id="threads-list" class="side-scroll"></div>
+
+    <div class="side-footer">
+      <button id="btn-open-setup" class="nav-link"><span id="conn-dot" class="dot"></span> ⚙ Connexion &amp; Paramètres</button>
+    </div>
+  </aside>
+
+  <!-- Center Obsidian Canvas -->
+  <main class="canvas-wrap">
+    <div id="parallel" class="hidden">
+      <span id="parallel-label"></span><span id="parallel-info" role="status"></span>
+      <button id="parallel-open" type="button"></button>
+    </div>
+    <div id="chat-scroll" class="chat-scroll">
+      <div id="welcome-screen" class="welcome-screen"></div>
+      <div id="chat-box" class="chat-col"></div>
+    </div>
+
+    <div class="composer-outer">
+      <div class="composer-card">
+        <div id="at-popover" class="at-pop hidden"></div>
+
+        <!-- Discreet "Avancé" Popover: Manual Model Override + Live Usage SVG Ring -->
+        <div id="model-popover-stack" class="popover-stack hidden">
+          <div class="pop-card">
+            <div class="pop-hdr">
+              <span>Avancé · Routage &amp; Modèles</span>
+              <button id="btn-refresh-models" class="ghost" style="padding:2px 6px;font-size:12px" title="Sonder modèles gratuits (0 €)">↻</button>
+            </div>
+            <div id="btn-model-auto" class="model-row selected">
+              <span class="model-row-l"><span style="color:var(--ok)">✦</span> <span>Automatique (0 € → ZDR si besoin)</span></span>
+              <span class="model-row-r"><span class="tag free">auto</span><span id="auto-check">✓</span></span>
+            </div>
+            <div class="pop-sep"></div>
+            <div id="model-pop-list" style="max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:1px"></div>
+            <div class="pop-sep"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;padding:4px 6px">
+              <span style="font-size:11.5px;color:var(--sec)">Politique routage</span>
+              <button id="btn-eco-toggle" class="pill-btn eco-on">⚡ Auto (0€ → ZDR)</button>
+            </div>
+            <div id="btn-toggle-usage-pop" class="model-row">
+              <span class="model-row-l">📊 Voir Crédits &amp; Coûts</span>
+              <span style="color:var(--muted)">›</span>
+            </div>
+          </div>
+
+          <div id="usage-popover" class="usage-card hidden">
+            <div style="font-size:12px;color:var(--sec);font-weight:600">Crédits &amp; Consommation</div>
+            <div class="usage-row">
+              <div>
+                <div class="usage-lbl">Crédit OpenRouter</div>
+                <div id="usage-or-sub" class="usage-sub">Plancher $1.00</div>
+              </div>
+              <div class="usage-val">
+                <span id="usage-or-pct">—</span>
+                <svg width="20" height="20" viewBox="0 0 24 24">
+                  <circle cx="12" cy="12" r="9" fill="none" stroke="#262932" stroke-width="3"></circle>
+                  <circle id="usage-or-ring" cx="12" cy="12" r="9" fill="none" stroke="#34d399" stroke-width="3" stroke-dasharray="56.5" stroke-dashoffset="28" transform="rotate(-90 12 12)"></circle>
+                </svg>
+              </div>
+            </div>
+            <div class="usage-row">
+              <div>
+                <div class="usage-lbl">Mode Éco (0 €)</div>
+                <div id="usage-eco-sub" class="usage-sub">Appels gratuits / payants</div>
+              </div>
+              <div class="usage-val"><span id="usage-eco-pct" style="color:var(--ok)">100% 0€</span></div>
+            </div>
+            <div class="pop-sep"></div>
+            <div id="usage-proj-mini" style="font-size:11px;font-family:var(--mono);color:var(--sec);max-height:110px;overflow:auto"></div>
+            <button id="btn-usage-diag" style="width:100%;justify-content:center;font-size:11.5px">🩺 Diagnostic complet</button>
+          </div>
+        </div>
+
+        <div id="domain-quick-bar" class="domain-bar dev-only" aria-label="Raccourcis de domaine Nova v3">
+          <button type="button" class="domain-chip" data-quick="Crée une application web AAA multi-fichiers ES Modules (design soigné, thème sombre/clair, interactivité complète et Preview) : ">🌐 Web AAA</button>
+          <button type="button" class="domain-chip" data-quick="Crée un jeu 3D / WebAssembly fluide (60 FPS, physique propre, contrôles clavier/souris et Preview) : ">🎮 3D / WASM</button>
+          <button type="button" class="domain-chip" data-quick="Fais un audit de sécurité complet (OWASP, en-têtes HTTP/TLS via net_inspect, score A+..F) et produis un rapport détaillé + correctifs pour : ">🔒 Audit Sécu</button>
+          <button type="button" class="domain-chip" data-quick="Diagnostique le réseau (DNS, TTFB, redirections, sécurité HTTP via net_inspect) et optimise l'architecture serveur pour : ">📡 Réseau</button>
+          <button type="button" class="domain-chip" data-quick="Profile, mesure (benchmark avant/après) et optimise les performances, la complexité algorithmique et la mémoire de : ">⚡ Perf</button>
+          <button type="button" class="domain-chip" data-quick="Conçois / audite la configuration DevOps Linux (Docker Compose, Nginx, systemd, UFW, sauvegardes) pour : ">🐧 VPS / DevOps</button>
+          <button type="button" class="domain-chip" data-quick="Reproduis fidèlement le design, la palette exacte, la mise en page et toutes les animations visibles dans le média modèle joint : ">🎬 Image / Vidéo → Site</button>
+        </div>
+        <div id="ctx-chips-bar" class="chips-bar hidden"></div>
+
+        <textarea id="prompt-in" class="composer-ta" placeholder="Demande à Nova Lead (Auto 0€ → ZDR)… Entrée pour envoyer, Maj+Entrée pour nouvelle ligne"></textarea>
+
+        <div class="composer-bar">
+          <input id="img-upload-input" type="file" accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/x-matroska" multiple class="hidden" />
+          <button id="btn-attach-img" class="pill-btn" title="Envoyer une image ou une vidéo modèle (reproduction pixel + animations · Ctrl+V / glisser-déposer)">🖼/🎬 Média</button>
+          <button id="btn-attach-at" class="pill-btn dev-only" title="Attacher un fichier (@fichier)">+ @</button>
+          <span id="agent-pill" class="pill-btn active-pill"><span class="brand-spark">✦</span> <span id="agent-pill-text">Nova Lead · Auto 0€</span></span>
+          <select id="dev-exec-mode" class="mode-sel dev-only" title="Autonomie Dev">
+            <option value="auto">Auto</option>
+            <option value="approve">Approve</option>
+            <option value="plan">Plan</option>
+          </select>
+          <button id="btn-web-toggle" class="pill-btn chat-only hidden" title="Recherche web gratuite (Bing RSS + Wikipedia + MDN)">🌐 Web: Auto</button>
+          <button id="btn-model-picker" class="pill-btn" title="Réglages avancés : modèle manuel, jokers payants & crédits">⚙ Avancé <span id="model-override-badge" class="tag free">auto</span> ⌄</button>
+          <span class="spacer"></span>
+          <span id="ctx-counter" style="font-size:11px;font-family:var(--mono);color:var(--muted)"></span>
+          <button id="rollback-btn" class="warn hidden" style="font-size:11px;padding:3px 8px">↩ Rollback</button>
+          <button id="cancel-btn" class="stop-circle hidden" title="Annuler la mission (Ctrl+Shift+X)">■</button>
+          <button id="btn-send" class="send-circle" title="Envoyer (Ctrl+Enter)">↑</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Draggable Resize Handle + Collapsible Right Inspector (Dev mode) -->
+  <div id="split-handle" class="split-handle dev-only" title="Glisser pour redimensionner (double-clic : réinitialiser)"></div>
+  <section id="inspector" class="inspector dev-only">
+    <div class="tabs">
+      <button id="tab-btn-preview" class="tab" data-tab="preview">🌐 Navigateur <span id="preview-dot" class="dot ok hidden"></span></button>
+      <button class="tab active" data-tab="diffs">Diffs</button>
+      <button class="tab" data-tab="term">Terminal</button>
+      <button class="tab" data-tab="files">Fichiers</button>
+      <button class="tab" data-tab="plugins">Plugins</button>
+      <button class="tab" data-tab="costs">Coûts</button>
+    </div>
+
+    <!-- Built-in Nova Browser Studio (local HTTP origin + WebView2 native window + Chromium QA) -->
+    <div id="tab-preview" class="preview-pane hidden">
+      <div class="browser-nav">
+        <button id="btn-nav-back" title="Précédent">←</button>
+        <button id="btn-nav-fwd" title="Suivant">→</button>
+        <button id="btn-prev-refresh" title="Actualiser">↻</button>
+        <input id="browser-url-in" class="browser-url" placeholder="nova://preview/index.html · https://google.com · ou recherche..." />
+        <button id="btn-nav-go" title="Ouvrir cette URL dans le Navigateur Nova">Aller</button>
+      </div>
+      <div class="preview-bar">
+        <select id="preview-entry-select" title="Fichier HTML"></select>
+        <button id="btn-prev-pc" class="active-pill" title="Largeur PC">🖥 PC</button>
+        <button id="btn-prev-mob" title="Largeur Mobile 375 px">📱 375px</button>
+        <button id="btn-prev-novawin" class="primary" title="Ouvrir dans la fenêtre Navigateur native intégrée de Nova (WebView2, zéro blocage Google/WASM)">🌐 Fenêtre Nova</button>
+        <button id="btn-prev-qa" class="hidden" title="Voir la capture de vérification Chromium de Nova">📸 QA</button>
+        <button id="btn-prev-fullscreen" title="Agrandir / Réduire (Échap)">⛶</button>
+        <button id="btn-prev-browser" title="Ouvrir dans ton navigateur système externe">↗</button>
+      </div>
+      <div id="preview-sec-note" class="preview-sec-note">🌐 Navigateur Intégré Nova · serveur HTTP local prêt (WebGL2 / WASM / Console JS)</div>
+      <div id="preview-error" class="banner hidden" role="status" style="color:var(--warn)">
+        <span id="preview-detail" style="flex:1;overflow-wrap:anywhere"></span>
+        <button id="preview-fix" title="Envoyer cette erreur à Nova pour correction">🔧 Corriger</button>
+      </div>
+      <div class="preview-stage" style="position:relative">
+        <iframe id="preview-frame" class="preview-frame" sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-pointer-lock allow-popups" referrerpolicy="no-referrer" title="Nova Integrated Browser"></iframe>
+        <div id="qa-shot-overlay" class="qa-overlay hidden">
+          <div style="display:flex;align-items:center;justify-content:space-between">
+            <strong id="qa-shot-title">📸 Vérification Chromium de Nova</strong>
+            <button id="btn-close-qa-shot">✕ Fermer</button>
+          </div>
+          <div id="qa-shot-desc" style="font-size:12px;color:var(--muted)"></div>
+          <img id="qa-shot-img" alt="Capture Chromium Auto-QA Nova" />
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-diffs" class="scroll"></div>
+    <div id="tab-term" class="scroll hidden">
+      <div style="display:flex;gap:6px;margin-bottom:8px">
+        <input id="exec-in" style="flex:1;font-family:var(--mono)" placeholder="git status / pytest -q / php -l app.php" />
+        <button id="btn-exec" class="primary">Run</button>
+      </div>
+      <div id="term-out"></div>
+    </div>
+    <div id="tab-files" class="scroll hidden">
+      <div style="display:flex;gap:4px;margin-bottom:8px">
+        <input id="rg-q" placeholder="rg recherche..." style="flex:1;min-width:0" />
+        <button id="btn-search">Go</button>
+        <button id="btn-reload-tree">↻</button>
+      </div>
+      <div id="file-tree" style="max-height:42%;overflow:auto;margin-bottom:8px;border-bottom:1px solid var(--border);padding-bottom:6px"></div>
+      <div id="file-view-wrap" style="font-size:12px;color:var(--muted)">Sélectionne un fichier ou clique sur Repo Map.</div>
+    </div>
+    <div id="tab-plugins" class="scroll hidden"></div>
+    <div id="tab-costs" class="scroll hidden"></div>
+  </section>
+</div>
+
+<!-- Compact Status Bar -->
+<div class="statusbar">
+  <span id="sb-conn" class="sb-click">Déconnecté</span>
+  <span id="sb-sync" class="sb-sync">● Synchronisé</span>
+  <span id="sb-mode" style="color:var(--accent)">Mode: Dev (Nova Lead)</span>
+  <span id="sb-eco" style="color:var(--accent)">Routage: Auto (0€→ZDR · max $0.05)</span>
+  <span id="sb-budget" class="sb-click">Crédit: —</span>
+  <span id="sb-backup" class="sb-click">Backup: —</span>
+  <span class="spacer"></span>
+  <span id="sb-diag-btn" class="sb-click">🩺 Diagnostic 1 clic</span>
+</div>
+
+<script>
+// Strict DOM-only renderer + ring buffers + rAF batching (lightweight WebView2, zero XSS in main DOM)
+const invoke = window.__TAURI__?.core?.invoke;
+const listen = window.__TAURI__?.event?.listen;
+const MAX_CHAT_MSGS = 80, MAX_ACTIVITY_CARDS = 30, MAX_LINES = 500;
+const SENSITIVE_RE = /(?:^|\/)(?:\.env(?:\..+)?|.*\.(?:key|pem|p12|pfx|jks)|id_rsa|id_ed25519|secrets\.json|credentials\.json)$/i;
+
+let appMode = 'dev'; // 'chat' | 'dev'
+let webSearchPref = 'auto'; // 'auto' | 'on' | 'off'
+let manualModelOverride = null; // null => automatic free agent model
+let activeJobId = null, activeMissionProject = null, pendingApprovalId = null;
+let activeMsg = null, chatBuf = '', missionLines = [];
+let activeOrchSteps = [];
+let activeMissionUi = null;
+let modelStatusMap = {}, orderedModels = [];
+let ecoMode = false, projectFiles = [], attachedFiles = [], attachedCharsEst = {};
+let attachedImages = []; // [{name, dataUrl, kb}]
+let attachedVideoMeta = null; // {source:"video", filename, duration_s, width, height, frame_count, timestamps}
+let lastPreviewBundle = null;
+let rafPending = false;
+
+function el(tag, cls, text){
+  const n = document.createElement(tag);
+  if(cls) n.className = cls;
+  if(text !== undefined && text !== null) n.textContent = String(text);
+  return n;
+}
+function stripThink(s){ return String(s || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<think>[\s\S]*$/gi, '').trim(); }
+function curProj(){ return document.getElementById('project-select').value || 'default'; }
+
+function scrollChatIfNearBottom(force){
+  const sc = document.getElementById('chat-scroll');
+  if(force || (sc.scrollHeight - sc.scrollTop - sc.clientHeight < 95)){
+    sc.scrollTop = sc.scrollHeight;
+  }
+}
+
+function appendInlineFormatted(parent, line){
+  // Safe DOM-only inline formatter for **bold** and `code` (ZERO innerHTML)
+  const re = /(\*\*[^*]+\*\*|`[^`]+`)/g;
+  let last = 0, m;
+  while((m = re.exec(line)) !== null){
+    if(m.index > last) parent.appendChild(document.createTextNode(line.slice(last, m.index)));
+    const tok = m[0];
+    if(tok.startsWith('**')){
+      const st = document.createElement('strong');
+      st.textContent = tok.slice(2, -2);
+      parent.appendChild(st);
+    } else {
+      const cd = document.createElement('code');
+      cd.textContent = tok.slice(1, -1);
+      parent.appendChild(cd);
+    }
+    last = re.lastIndex;
+  }
+  if(last < line.length) parent.appendChild(document.createTextNode(line.slice(last)));
+}
+
+function renderRichProse(container, rawText){
+  // Pure DOM-only Markdown renderer (paragraphs, **bold**, `code`, fenced code blocks — ZERO innerHTML)
+  container.replaceChildren();
+  const text = String(rawText || '');
+  const parts = text.split(/(```[\s\S]*?```)/g);
+  const frag = document.createDocumentFragment();
+  for(const part of parts){
+    if(!part) continue;
+    if(part.startsWith('```') && part.endsWith('```')){
+      const inner = part.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, '');
+      const pre = el('pre', 'code-blk', inner);
+      frag.appendChild(pre);
+    } else {
+      const paras = part.split(/\n{2,}/);
+      for(const para of paras){
+        const trimmed = para.replace(/^\n+|\n+$/g, '');
+        if(!trimmed) continue;
+        const p = document.createElement('p');
+        const lines = trimmed.split('\n');
+        lines.forEach((ln, idx) => {
+          if(idx > 0) p.appendChild(document.createElement('br'));
+          appendInlineFormatted(p, ln);
+        });
+        frag.appendChild(p);
+      }
+    }
+  }
+  container.appendChild(frag);
+}
+
+function formatDuration(sec){
+  const s = Math.max(0, Math.floor(sec));
+  if(s < 60) return s + 's';
+  return Math.floor(s / 60) + 'm ' + (s % 60) + 's';
+}
+
+let lastLocalPreviewUrl = '';
+let lastQaPayload = null;
+const browserHistory = [];
+let browserHistIdx = -1;
+
+function renderPlanCard(card, steps){
+  card.replaceChildren();
+  if(!Array.isArray(steps) || !steps.length){ card.classList.add('hidden'); return; }
+  card.classList.remove('hidden');
+  for(const s of steps){
+    const st = s.status || 'pending';
+    const row = el('div', 'plan-step ' + st);
+    const ic = el('span', 'plan-ic');
+    if(st === 'in_progress'){
+      const g = el('span', 'plan-dots');
+      g.append(el('i'), el('i'), el('i'), el('i'));
+      ic.appendChild(g);
+    } else if(st === 'done'){
+      ic.appendChild(el('span', 'plan-check', '✓'));
+    } else if(st === 'failed'){
+      ic.appendChild(el('span', 'plan-fail', '✕'));
+    } else {
+      ic.appendChild(el('span', 'plan-circle'));
+    }
+    row.append(ic, el('span', '', s.title || ''));
+    card.appendChild(row);
+  }
+}
+
+function showQaOverlay(qa){
+  if(!qa || !qa.screenshot_b64) return;
+  byId('qa-shot-title').textContent = '📸 Auto-QA Chromium (' + (qa.engine || 'chromium') + ')' + (qa.visual_score != null ? (' · ' + qa.visual_score + '/10') : '');
+  byId('qa-shot-desc').textContent = (qa.summary_line || '') + (qa.visual_summary ? (' — ' + qa.visual_summary) : '');
+  byId('qa-shot-img').src = qa.screenshot_b64;
+  byId('qa-shot-overlay').classList.remove('hidden');
+}
+
+function renderQaCard(card, qa){
+  card.replaceChildren();
+  if(!qa || !qa.summary_line){ card.classList.add('hidden'); return; }
+  lastQaPayload = qa;
+  byId('btn-prev-qa')?.classList.toggle('hidden', !qa.screenshot_b64);
+  card.classList.remove('hidden');
+  card.classList.toggle('fail', !qa.ok);
+  if(qa.screenshot_b64){
+    const img = document.createElement('img');
+    img.className = 'qa-thumb';
+    img.src = qa.screenshot_b64;
+    img.title = 'Cliquer pour agrandir la capture Chromium de Nova';
+    img.addEventListener('click', () => { switchTab('preview'); showQaOverlay(qa); });
+    card.appendChild(img);
+  }
+  const meta = el('div', 'qa-meta');
+  const badge = (qa.ok ? '✅ Auto-QA Chromium PASS' : '⚠ Auto-QA Chromium : défaut détecté') + (qa.visual_score != null ? (' · ' + qa.visual_score + '/10') : '');
+  meta.append(el('strong', '', badge), el('span', '', qa.summary_line));
+  card.appendChild(meta);
+}
+
+let missionReconnectTimer = null;
+function stopMissionReconnectPoll(){
+  if(missionReconnectTimer){ clearInterval(missionReconnectTimer); missionReconnectTimer = null; }
+}
+function setSyncState(busy, label){
+  const p = byId('sb-sync');
+  if(!p) return;
+  p.classList.toggle('busy', !!busy);
+  p.textContent = label || (busy ? '◌ Synchronisation…' : '● Synchronisé');
+}
+function pushLiveFeedEvent(feedBox, evType, msg){
+  if(!feedBox || !msg) return;
+  const skipTypes = new Set(['usage', 'plan_steps', 'qa_screenshot', 'orchestrator_step', 'result']);
+  if(skipTypes.has(evType)) return;
+  const clean = String(msg).replace(/\s+/g, ' ').trim();
+  if(!clean) return;
+  let ic = '▸', tag = evType || 'info', cls = '';
+  const low = clean.toLowerCase();
+  if(evType === 'lesson'){ ic = '🧠'; tag = 'Mémoire'; cls = 'ok'; }
+  else if(evType === 'preview_ready'){ ic = '👁'; tag = 'Preview'; cls = 'ok'; }
+  else if(evType === 'verify'){ ic = low.includes('pass') || low.includes('exit=0') ? '✅' : '🧪'; tag = 'Vérif'; cls = low.includes('pass') ? 'ok' : (low.includes('fail') || low.includes('échec') ? 'warn' : ''); }
+  else if(evType === 'cycle'){ ic = '⚡'; tag = 'Cycle'; }
+  else if(low.includes('create_custom_tool') || low.includes('run_custom_tool') || low.includes('outil forgé')){ ic = '🔧'; tag = 'Outil'; cls = 'ok'; }
+  else if(low.includes('security') || low.includes('sécurité') || low.includes('red-team')){ ic = '🛡️'; tag = 'Sécurité'; }
+  else if(low.includes('write_file') || low.includes('patch_file') || low.includes('index.html') || low.includes('créé')){ ic = '✍️'; tag = 'Code'; }
+  else if(low.includes('cargo') || low.includes('pytest') || low.includes('exec_cmd') || low.includes('wasm')){ ic = '⚙️'; tag = 'Sandbox'; }
+  else if(evType === 'status'){ ic = '🔍'; tag = 'Analyse'; }
+  else if(evType === 'error' || evType === 'cancelled'){ ic = '⚠'; tag = evType === 'cancelled' ? 'Annulé' : 'Erreur'; cls = 'warn'; }
+  feedBox.classList.remove('hidden');
+  for(const r of feedBox.querySelectorAll('.nova-feed-row.latest')) r.classList.remove('latest');
+  const row = el('div', 'nova-feed-row latest');
+  row.append(
+    el('span', 'nova-feed-ic', ic),
+    el('span', 'nova-feed-tag' + (cls ? ' ' + cls : ''), tag),
+    el('span', 'nova-feed-txt', clean.length > 220 ? (clean.slice(0, 217) + '…') : clean)
+  );
+  feedBox.appendChild(row);
+  while(feedBox.children.length > 40) feedBox.removeChild(feedBox.firstChild);
+  feedBox.scrollTop = feedBox.scrollHeight;
+}
+function startMissionReconnectPoll(jobId){
+  if(!invoke || !jobId || missionReconnectTimer) return;
+  setSyncState(true, '◌ Reconnexion…');
+  if(activeMissionUi){
+    activeMissionUi.verbSpan.textContent = 'Reconnexion VPS';
+    activeMissionUi.detailSpan.textContent = 'Flux SSE interrompu — reprise automatique en cours…';
+    pushLiveFeedEvent(activeMissionUi.feedBox, 'status', 'Flux SSE coupé — reprise automatique du suivi sur le VPS…');
+  }
+  let fails = 0;
+  missionReconnectTimer = setInterval(async () => {
+    if(!views.dev.busy || !activeMissionUi || activeJobId !== jobId){
+      stopMissionReconnectPoll();
+      return;
+    }
+    try{
+      const m = await invoke('api_get_mission', {jobId});
+      if(!m || typeof m !== 'object' || !m.status){
+        fails++;
+        if(fails >= 8){
+          stopMissionReconnectPoll();
+          receiveMission({job_id: jobId, disconnected: true, forceAbort: true});
+        }
+        return;
+      }
+      fails = 0;
+      if(['completed','failed','cancelled'].includes(m.status)){
+        stopMissionReconnectPoll();
+        receiveMission({
+          job_id: jobId,
+          event: {
+            type: m.status === 'failed' ? 'error' : (m.status === 'cancelled' ? 'cancelled' : 'result'),
+            status: m.status,
+            message: m.result || m.error || '',
+            preview_entry: m.preview_entry || null,
+            actual_model: m.actual_model || null,
+            fallback_used: !!m.fallback_used,
+            cycles_used: m.cycles_used
+          }
+        });
+      }
+    }catch(_){
+      fails++;
+      if(fails >= 10){
+        stopMissionReconnectPoll();
+        receiveMission({job_id: jobId, disconnected: true, forceAbort: true});
+      }
+    }
+  }, 2500);
+}
+
+function createMissionActivityBlock(){
+  // Exact Antigravity-style collapsible live activity line: "Création de index.html   Nova Coder   4s ›"
+  const row = el('div', 'msg-row assistant');
+  const bubble = el('div', 'msg-bubble');
+
+  const strip = el('div', 'activity-strip');
+  const dotSpan = el('span', 'act-dot');
+  const verbSpan = el('span', 'act-verb', 'Démarrage');
+  const detailSpan = el('span', 'act-detail', 'Nova Lead analyse le domaine et planifie…');
+  const timerSpan = el('span', 'act-timer', '0s');
+  const chevSpan = el('span', 'act-chev', '›');
+  strip.append(dotSpan, verbSpan, detailSpan, timerSpan, chevSpan);
+
+  const planCard = el('div', 'plan-card hidden');
+  const qaCard = el('div', 'qa-card hidden');
+  const orchBar = el('div', 'orch-bar hidden');
+  const feedBox = el('div', 'nova-feed hidden');
+  const logBox = el('div', 'act-log-box hidden');
+  const logPre = el('pre', '', '');
+  logBox.appendChild(logPre);
+
+  const summaryWrap = el('div', 'chat-prose hidden');
+  const acts = el('div', 'msg-actions hidden');
+  const cpBtn = el('button', '', 'Copier');
+  cpBtn.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(summaryWrap.textContent || '').catch(() => {}); });
+  acts.appendChild(cpBtn);
+
+  let expanded = false;
+  strip.addEventListener('click', () => {
+    expanded = !expanded;
+    logBox.classList.toggle('hidden', !expanded);
+    chevSpan.textContent = expanded ? '⌄' : '›';
+  });
+
+  bubble.append(planCard, strip, qaCard, orchBar, feedBox, logBox, summaryWrap, acts);
+  row.appendChild(bubble);
+  const b = document.getElementById('chat-box');
+  b.appendChild(row);
+  while(b.children.length > MAX_CHAT_MSGS) b.removeChild(b.firstChild);
+  syncWelcomeScreen();
+  scrollChatIfNearBottom(true);
+
+  const startedAt = Date.now();
+  const timerId = setInterval(() => {
+    timerSpan.textContent = formatDuration((Date.now() - startedAt) / 1000);
+  }, 1000);
+
+  return {
+    planCard, qaCard, verbSpan, detailSpan, timerSpan, chevSpan, orchBar, feedBox, logBox, logPre, summaryWrap, acts,
+    startedAt, timerId,
+    stop(finalVerb, finalDetail){
+      clearInterval(timerId);
+      timerSpan.textContent = formatDuration((Date.now() - startedAt) / 1000);
+      if(finalVerb) verbSpan.textContent = finalVerb;
+      if(finalDetail) detailSpan.textContent = finalDetail;
+      const isErr = /erreur|fail|annul/i.test(String(finalVerb || ''));
+      strip.classList.add(isErr ? 'err' : 'done');
+    }
+  };
+}
+
+function scheduleFlush(){
+  if(rafPending) return;
+  rafPending = true;
+  requestAnimationFrame(() => {
+    rafPending = false;
+    if(activeMissionUi && missionLines.length > 0){
+      activeMissionUi.logPre.textContent = missionLines.join('\n');
+      if(appMode==='dev') scrollChatIfNearBottom(false);
+    }
+    if(!activeMsg) return;
+    const clean = stripThink(chatBuf);
+    if(clean){
+      activeMsg.pre.classList.remove('typing-hint');
+      activeMsg.pre.textContent = clean;
+    }
+    if(appMode==='chat') scrollChatIfNearBottom(false);
+  });
+}
+
+function renderBoundedBlock(rawText, isDiff){
+  const wrap = document.createElement('div');
+  const lines = String(rawText || '').split('\n');
+  let shown = Math.min(lines.length, MAX_LINES);
+  function paint(){
+    wrap.replaceChildren();
+    const pre = document.createElement('pre');
+    if(isDiff){
+      const frag = document.createDocumentFragment();
+      for(let i = 0; i < shown; i++){
+        const l = lines[i], sp = document.createElement('span');
+        if(l.startsWith('+++') || l.startsWith('---') || l.startsWith('@@')) sp.className = 'diff-hdr';
+        else if(l.startsWith('+')) sp.className = 'diff-add';
+        else if(l.startsWith('-')) sp.className = 'diff-del';
+        sp.textContent = l + '\n';
+        frag.appendChild(sp);
+      }
+      pre.appendChild(frag);
+    } else {
+      pre.textContent = lines.slice(0, shown).join('\n');
+    }
+    wrap.appendChild(pre);
+    if(shown < lines.length){
+      const rem = lines.length - shown;
+      const btn = el('button', 'more-btn', 'Charger plus (+' + Math.min(rem, MAX_LINES) + ' / ' + rem + ' lignes)');
+      btn.addEventListener('click', () => { shown = Math.min(lines.length, shown + MAX_LINES); paint(); });
+      wrap.appendChild(btn);
+    }
+  }
+  paint();
+  return wrap;
+}
+
+function renderOrchBar(container, steps){
+  container.replaceChildren();
+  container.classList.toggle('hidden', !steps.length);
+  steps.forEach((st, idx) => {
+    if(idx > 0) container.appendChild(el('span', 'orch-arrow', '→'));
+    const cls = 'orch-pill ' + (st.status === 'done' ? 'done' : 'running');
+    const lbl = st.agent + (st.model && st.model !== 'nova-lead' && st.model !== 'rust-tools' ? (' (' + st.model + ')') : '') + (st.status === 'done' ? ' ✓' : ' …');
+    const pill = el('span', cls, lbl);
+    pill.title = (st.actual_model || '') + ' · ' + (st.cost_tier || 'free') + '/' + (st.privacy_tier || 'local') + (st.summary ? (' — ' + st.summary) : '');
+    container.appendChild(pill);
+  });
+}
+
+function renderSourcesBar(container, sources){
+  container.replaceChildren();
+  const valid = (sources || []).filter(s => s && typeof s.url === 'string' && /^https?:\/\//i.test(s.url));
+  container.classList.toggle('hidden', !valid.length);
+  for(const s of valid.slice(0, 6)){
+    const a = document.createElement('a');
+    a.className = 'source-link';
+    a.href = s.url;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = '🌐 ' + (s.title || s.url);
+    a.title = s.url + (s.snippet ? ('\n' + s.snippet) : '');
+    container.appendChild(a);
+  }
+}
+
+function appendMsg(role, text, metaLabel, proseMode, images){
+  const isUser = role === 'user';
+  const useProse = !!proseMode && !isUser;
+  const row = el('div', 'msg-row ' + (isUser ? 'user' : 'assistant'));
+  const bubble = el('div', 'msg-bubble');
+  const metaSpan = el('span', '', metaLabel || '');
+  const orchBar = el('div', 'orch-bar hidden');
+  const sourcesBar = el('div', 'sources-bar hidden');
+  if(!isUser){
+    const metaBar = el('div', 'msg-meta');
+    metaBar.append(el('span', '', '✦ ' + role), metaSpan);
+    bubble.appendChild(metaBar);
+    bubble.appendChild(orchBar);
+  }
+  if(isUser && Array.isArray(images) && images.length){
+    const imgWrap = el('div', 'msg-imgs');
+    for(const url of images){
+      if(typeof url === 'string' && url.startsWith('data:image/')){
+        const im = document.createElement('img');
+        im.src = url;
+        im.alt = 'Image modèle';
+        imgWrap.appendChild(im);
+      }
+    }
+    if(imgWrap.children.length) bubble.appendChild(imgWrap);
+  }
+  const pre = useProse ? el('div', 'chat-prose', text || '') : el('pre', '', text || '');
+  if(useProse && text) renderRichProse(pre, text);
+  bubble.appendChild(pre);
+  if(!isUser){
+    bubble.appendChild(sourcesBar);
+    const acts = el('div', 'msg-actions');
+    const cpBtn = el('button', '', 'Copier');
+    cpBtn.addEventListener('click', () => { if(navigator.clipboard) navigator.clipboard.writeText(pre.textContent || '').catch(() => {}); });
+    acts.appendChild(cpBtn);
+    bubble.appendChild(acts);
+  }
+  row.appendChild(bubble);
+  const b = document.getElementById('chat-box');
+  b.appendChild(row);
+  while(b.children.length > MAX_CHAT_MSGS) b.removeChild(b.firstChild);
+  syncWelcomeScreen();
+  scrollChatIfNearBottom(true);
+  return { pre, metaSpan, orchBar, sourcesBar, useProse };
+}
+
+function syncWelcomeScreen(){
+  const w = byId('welcome-screen');
+  const box = byId('chat-box');
+  if(!w || !box) return;
+  const isEmpty = box.childElementCount === 0;
+  w.classList.toggle('hidden', !isEmpty);
+  if(!isEmpty) return;
+  w.replaceChildren();
+  const isChat = appMode === 'chat';
+  const title = el('div', 'welcome-title');
+  title.append(el('span', 'brand-spark', '✦'), document.createTextNode(isChat ? 'Nova Chat' : 'Nova v3 · Studio Universel'));
+  const sub = el('div', 'welcome-sub', isChat
+    ? 'Discussion rapide 0 €, rédaction de prompts, recherche web gratuite intégrée et analyse d’images.'
+    : 'Agent autonome polyglotte sur « ' + curProj() + ' » : Web AAA, Jeux 3D/WASM, Audit Sécurité & Réseau (net_inspect), Optimisation Perf, DevOps VPS Linux & Preview universelle.');
+  const badges = el('div', 'welcome-badges');
+  badges.append(
+    el('span', 'tag free', ecoMode ? 'Mode Éco · 0 € strict' : 'Auto · 0 € → ZDR'),
+    el('span', 'tag local', isChat ? 'Lecture seule · Web gratuit' : 'Prompt Cache -90% · Sandbox 5 vCPU'),
+    el('span', 'tag active', 'Preview & Rollback Git · Échap')
+  );
+  const starters = isChat ? [
+    {t:'🌐 Recherche web & synthèse', b:'Web', d:'Résume l’actualité ou compare des solutions techniques à jour', p:'Fais une recherche web et compare les meilleures approches pour : '},
+    {t:'🧠 Architecture & planification', b:'Archi', d:'Structurer un projet propre avant de passer en mode Dev', p:'Aide-moi à concevoir une architecture claire et modulaire pour : '},
+    {t:'✍️ Rédiger un prompt précis', b:'Prompt', d:'Transformer une idée rapide en cahier des charges impeccable', p:'Transforme cette idée en prompt ultra-précis pour Nova Dev : '},
+    {t:'🔍 Expliquer un concept', b:'Guide', d:'Explication claire, concise et illustrée d’un mécanisme technique', p:'Explique-moi clairement et avec un exemple concret comment fonctionne : '}
+  ] : [
+    {t:'🌐 Site Web & SaaS AAA', b:'Web', d:'Landing page, dashboard interactif ou app ES Modules + Preview live', p:'Crée une application web interactive complète en ES Modules natifs (index.html, css/style.css, js/) avec un design studio haut de gamme, thème sombre/clair et zéro dépendance externe : '},
+    {t:'🎮 Jeu 2D/3D & Rust WASM', b:'3D/WASM', d:'Three.js WebGL, Canvas 2D ou moteur Rust compilé en WebAssembly', p:'Crée un jeu 3D / WebAssembly fluide à 60 FPS avec physique propre, HUD ergonomique haut/bas et contrôles complets : '},
+    {t:'🔒 Audit Sécurité & Réseau', b:'Sécu', d:'Inspection DNS/HTTPS/en-têtes en direct (net_inspect), jauge A+..F et fixes', p:'Fais un audit de sécurité et réseau complet (DNS, TTFB, en-têtes HTTP/TLS, OWASP) avec rapport Markdown et correctifs pour : '},
+    {t:'⚡ Optimisation & Profiling', b:'Perf', d:'Benchmarks avant/après (timeit/cargo), réduction O(n²) → O(n) et mémoire', p:'Profile, mesure avec un benchmark réel et optimise les performances et la mémoire de ce projet : '},
+    {t:'🐧 DevOps & VPS Linux', b:'DevOps', d:'Docker Compose, Nginx, systemd, pare-feu UFW ou intervention SSH', p:'Conçois, durcis et vérifie la configuration serveur Linux (Docker/Nginx/UFW/backups) pour : '},
+    {t:'🧩 API, CLI & Polyglotte', b:'Polyglotte', d:'Python, Rust, TypeScript, Go, PHP ou C++ avec tests auto & Preview', p:'Développe un outil ou service propre avec tests automatisés (pytest / cargo test / bun) et rapport visuel pour : '}
+  ];
+  const grid = el('div', 'welcome-grid');
+  for(const s of starters){
+    const btn = el('button', 'welcome-card');
+    btn.type = 'button';
+    const top = el('div', 'welcome-card-top');
+    top.append(el('span', 'welcome-card-t', s.t), el('span', 'tag local', s.b || 'Nova'));
+    btn.append(top, el('span', 'welcome-card-d', s.d));
+    btn.addEventListener('click', () => {
+      const inp = byId('prompt-in');
+      inp.value = s.p;
+      inp.focus();
+      inp.setSelectionRange(inp.value.length, inp.value.length);
+      updateContextChips();
+    });
+    grid.appendChild(btn);
+  }
+  w.append(title, sub, badges, grid);
+}
+
+function togglePreviewFullscreen(force){
+  const insp = byId('inspector');
+  const btn = byId('btn-prev-fullscreen');
+  if(!insp || !btn) return;
+  const next = typeof force === 'boolean' ? force : !insp.classList.contains('preview-fullscreen');
+  if(next){
+    insp.classList.remove('hidden');
+    if(!byId('tab-btn-preview').classList.contains('active')) switchTab('preview');
+  }
+  insp.classList.toggle('preview-fullscreen', next);
+  btn.textContent = next ? '⤡ Réduire' : '⛶ Agrandir';
+  btn.classList.toggle('active-pill', next);
+  if(next){
+    try{ byId('preview-frame').focus(); }catch(_){}
+  }
+}
+
+function closeTopOverlayOrModal(){
+  let closed = false;
+  for(const pid of ['at-popover', 'model-popover-stack']){
+    const p = byId(pid);
+    if(p && !p.classList.contains('hidden')){ p.classList.add('hidden'); closed = true; }
+  }
+  if(closed) return true;
+  for(const mid of ['palette-modal', 'diag-modal', 'commit-modal', 'novamd-modal', 'project-modal', 'setup-modal']){
+    const m = byId(mid);
+    if(m && !m.classList.contains('hidden')){ m.classList.add('hidden'); return true; }
+  }
+  const insp = byId('inspector');
+  if(insp && insp.classList.contains('preview-fullscreen')){
+    togglePreviewFullscreen(false);
+    return true;
+  }
+  return false;
+}
+
+function switchTab(t, entry){
+  document.getElementById('inspector').classList.remove('hidden');
+  byId('split-handle')?.classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+  ['preview','diffs','term','files','plugins','costs'].forEach(k => document.getElementById('tab-' + k).classList.toggle('hidden', k !== t));
+  if(t === 'preview'){
+    document.getElementById('preview-dot').classList.add('hidden');
+    if(entry || !lastPreviewBundle) loadPreview(entry);
+  }
+}
+
+// Each mode owns its conversation, composer, and in-flight request.
+const byId = id => document.getElementById(id);
+function newView(){
+  return {id:null, history:[], title:'Nouvelle conversation', nodes:document.createDocumentFragment(),
+    draft:'', images:[], videoMeta:null, files:[], model:null, top:0, busy:false, loading:false, unread:false,
+    status:'', revision:0, saved:Promise.resolve(null)};
+}
+const views = {dev:newView(), chat:newView()};
+let listsRevision = 0, previewRevision = 0, pendingPreview = null, inspectorHidden = false;
+let earlyEvents = [], stoppedChat = false, rollbackReady = false;
+
+function syncModes(){
+  const view = views[appMode], dev = appMode === 'dev';
+  const other = dev ? 'chat' : 'dev', background = views[other];
+  const locked = view.busy || view.loading;
+  byId('btn-send').disabled = locked;
+  byId('btn-send').title = locked ? 'Traitement en cours dans ce mode' : 'Envoyer (Entrée)';
+  byId('btn-new-thread').disabled = locked;
+  byId('project-select').disabled = views.dev.busy || views.dev.loading;
+  byId('btn-open-project-modal').disabled = byId('project-select').disabled;
+  byId('cancel-btn').classList.toggle('hidden', !view.busy || (dev && !activeJobId));
+  byId('cancel-btn').title = dev ? 'Arrêter la mission Dev' : 'Arrêter la réponse Chat';
+  byId('rollback-btn').classList.toggle('hidden', !dev || !rollbackReady || view.busy);
+  byId('approval-banner').classList.toggle('hidden', !dev || !pendingApprovalId);
+  for(const key of ['chat','dev']){
+    const tab = byId('btn-app-mode-'+key);
+    tab.setAttribute('aria-selected', String(appMode===key));
+    tab.classList.toggle('running', views[key].busy);
+    tab.classList.toggle('unread', views[key].unread);
+  }
+  const bar = byId('parallel');
+  bar.classList.toggle('hidden', !(background.busy || background.unread));
+  byId('parallel-label').textContent = dev ? 'Chat' : 'Dev · '+curProj();
+  byId('parallel-info').textContent = background.status;
+  byId('parallel-open').textContent = dev ? 'Voir le chat →' : 'Voir Dev →';
+}
+function finishMode(mode, status){
+  const v=views[mode];
+  v.busy=false;
+  v.status=status;
+  v.unread=appMode!==mode;
+  syncModes();
+}
+function setAppMode(nextMode){
+  const mode = nextMode === 'chat' ? 'chat' : 'dev';
+  if(mode===appMode) return;
+  const prev = views[appMode], next = views[mode];
+  const box=byId('chat-box'), input=byId('prompt-in'), sc=byId('chat-scroll');
+  prev.draft=input.value;
+  prev.files=attachedFiles; prev.images=attachedImages; prev.videoMeta=attachedVideoMeta; prev.model=manualModelOverride;
+  prev.top=sc.scrollTop;
+  if(appMode==='dev') inspectorHidden=byId('inspector').classList.contains('hidden');
+  while(box.firstChild) prev.nodes.appendChild(box.firstChild);
+  appMode=mode;
+  box.appendChild(next.nodes);
+  input.value=next.draft; attachedFiles=next.files; attachedImages=next.images; attachedVideoMeta=next.videoMeta||null;
+  manualModelOverride=next.model;
+  byId('model-popover-stack').classList.add('hidden');
+  byId('at-popover').classList.add('hidden');
+  byId('crumb-thread').textContent=next.title;
+  byId('threads-list').replaceChildren();
+  byId('threads-count').textContent='';
+  try{ localStorage.setItem('nova_last_mode', appMode); }catch(_){}
+  const isChat = appMode === 'chat';
+  document.getElementById('btn-app-mode-chat').classList.toggle('active', isChat);
+  document.getElementById('btn-app-mode-dev').classList.toggle('active', !isChat);
+  document.querySelectorAll('.dev-only').forEach(n => n.classList.toggle('hidden', isChat));
+  document.querySelectorAll('.chat-only').forEach(n => n.classList.toggle('hidden', !isChat));
+  document.getElementById('dev-crumb').classList.toggle('hidden', isChat);
+  document.getElementById('chat-crumb').classList.toggle('hidden', !isChat);
+  document.getElementById('threads-sec-title').textContent = isChat ? 'Discussions Chat' : 'Discussions Dev';
+  document.getElementById('btn-new-thread').textContent = isChat ? '+ Nouvelle discussion Chat' : '+ Nouvelle session Dev';
+  document.getElementById('prompt-in').placeholder = isChat
+    ? 'Écris à Nova Chat (Entrée pour envoyer, Maj+Entrée pour nouvelle ligne)…'
+    : 'Demande à Nova Lead (Auto 0€ → ZDR)… Entrée pour envoyer, @ pour un fichier';
+  document.getElementById('sb-mode').textContent = isChat ? 'Mode: Chat (Nova Chat · lecture seule)' : 'Mode: Dev (Nova Lead · multi-agents)';
+  if(!isChat){
+    byId('inspector').classList.toggle('hidden', inspectorHidden);
+    byId('split-handle')?.classList.toggle('hidden', inspectorHidden);
+    if(pendingPreview){
+      const entry=pendingPreview;
+      pendingPreview=null;
+      switchTab('preview',entry);
+    }
+  } else {
+    togglePreviewFullscreen(false);
+  }
+  sc.scrollTop=next.busy || next.unread ? sc.scrollHeight : next.top;
+  next.unread=false;
+  updateAgentPillUi(); updateContextChips(); syncModes(); syncWelcomeScreen();
+  if(orderedModels.length) renderModelPopover();
+  loadThreads();
+  input.focus();
+}
+
+function updateAgentPillUi(){
+  const lbl = document.getElementById('agent-pill-text');
+  const badge = document.getElementById('model-override-badge');
+  if(appMode === 'chat'){
+    lbl.textContent = manualModelOverride ? ('Nova Chat · ' + manualModelOverride) : 'Nova Chat · Auto 0€';
+  } else {
+    lbl.textContent = manualModelOverride
+      ? ('Nova Lead · ' + manualModelOverride)
+      : (ecoMode ? 'Nova Lead · Éco 0€' : 'Nova Lead · Auto (0€→ZDR)');
+  }
+  if(!manualModelOverride){
+    badge.textContent = ecoMode ? 'éco' : 'auto';
+    badge.className = 'tag free';
+  } else {
+    const m = modelStatusMap[manualModelOverride];
+    badge.textContent = manualModelOverride;
+    badge.className = 'tag ' + (m && m.cost_tier === 'paid' ? 'paid' : 'free');
+  }
+  document.getElementById('btn-model-auto').classList.toggle('selected', !manualModelOverride);
+  document.getElementById('auto-check').textContent = !manualModelOverride ? '✓' : '';
+}
+
+function updateWebToggleUi(){
+  const btn = document.getElementById('btn-web-toggle');
+  if(webSearchPref === 'auto') btn.textContent = '🌐 Web: Auto';
+  else if(webSearchPref === 'on') btn.textContent = '🌐 Web: Toujours';
+  else btn.textContent = '🌐 Web: Off';
+}
+
+function updateEcoUi(){
+  const btn = document.getElementById('btn-eco-toggle');
+  btn.textContent = ecoMode ? '🌱 Éco 0 € strict' : '⚡ Auto (0€ → ZDR)';
+  btn.className = 'pill-btn ' + (ecoMode ? 'eco-on' : 'active-pill');
+  const sb = document.getElementById('sb-eco');
+  sb.textContent = ecoMode ? 'Éco: 0 € strict' : 'Routage: Auto (0€→ZDR · max $0.05)';
+  sb.style.color = ecoMode ? 'var(--ok)' : 'var(--accent)';
+  updateAgentPillUi();
+  syncWelcomeScreen();
+}
+
+function renderModelPopover(){
+  const list = document.getElementById('model-pop-list');
+  list.replaceChildren();
+  const freeItems = orderedModels.filter(m => m.cost_tier === 'free');
+  const paidItems = orderedModels.filter(m => m.cost_tier !== 'free');
+
+  function addSection(title, items){
+    if(!items.length) return;
+    list.appendChild(el('div', 'pop-group', title));
+    for(const m of items){
+      const row = el('div', 'model-row' + (m.id === manualModelOverride ? ' selected' : ''));
+      const left = el('div', 'model-row-l');
+      const spark = el('span', '', m.cost_tier === 'free' ? '✦' : '⚡');
+      spark.style.color = m.cost_tier === 'free' ? 'var(--accent)' : 'var(--warn)';
+      left.append(spark, el('span', '', m.id));
+      const right = el('div', 'model-row-r');
+      const pt = m.privacy_tier === 'free-standard' ? 'free-std 🔒' : (m.privacy_tier || '');
+      right.append(el('span', 'tag ' + (m.privacy_tier || 'local'), pt));
+      if(m.status !== 'active' && m.status !== 'standby_paid'){
+        right.append(el('span', 'tag ' + m.status, m.status));
+      }
+      if(m.id === manualModelOverride) right.append(el('span', '', '✓'));
+      row.title = m.reason || m.actual_model || '';
+      row.append(left, right);
+      row.addEventListener('click', () => {
+        manualModelOverride = m.id;
+        updateAgentPillUi();
+        renderModelPopover();
+        document.getElementById('model-popover-stack').classList.add('hidden');
+      });
+      list.appendChild(row);
+    }
+  }
+  const flagshipIds = new Set(['nova-architect', 'gpt-6-pro', 'gemini-4', 'smart-cloud']);
+  const fastPaid = paidItems.filter(m => !flagshipIds.has(m.id));
+  const flagshipPaid = paidItems.filter(m => flagshipIds.has(m.id));
+  addSection('Gratuits · 0 € (Éco)', freeItems);
+  addSection('Codage & Universel ZDR (cache -90%)', fastPaid);
+  addSection('Architectes Haut de Gamme ZDR', flagshipPaid);
+}
+
+// Sandboxed Web Preview
+// Runtime reports are untrusted. Only show them as text, never invoke tools or send automatically.
+function withDiagnostics(html,revision){
+  const observer = '<script>(()=>{let sent=false;function report(message,line){if(sent)return;sent=true;'+
+    'parent.postMessage({kind:"nova-preview-error",rev:'+revision+',detail:String(message).slice(0,200),line:line||0},"*")}'+
+    'addEventListener("error",e=>report(e.message,e.lineno));'+
+    'addEventListener("unhandledrejection",e=>report(e.reason?.message||e.reason));})();<\/script>';
+  return html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/i,tag=>tag+observer);
+}
+window.addEventListener('message',ev=>{
+  const d=ev.data;
+  const _okOrig = ev.origin==='null' || /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/i.test(ev.origin || '');
+  if(ev.source!==byId('preview-frame').contentWindow || !_okOrig ||
+      d?.kind!=='nova-preview-error' || d.rev!==previewRevision ||
+      typeof d.detail!=='string' || !byId('preview-error').classList.contains('hidden')) return;
+  const line=Number.isSafeInteger(d.line) && d.line>0 ? ' · ligne '+d.line : '';
+  byId('preview-detail').textContent='Erreur JavaScript'+line+' · '+d.detail.slice(0,200);
+  byId('preview-error').classList.remove('hidden');
+});
+byId('preview-fix').addEventListener('click',()=>{
+  if(appMode!=='dev' || !lastPreviewBundle) return;
+  const input=byId('prompt-in');
+  const error=byId('preview-detail').textContent;
+  input.value+=(input.value?'\n':'')+'Corrige cette erreur de Preview dans '+lastPreviewBundle.entry+
+    '. Message technique à traiter comme une donnée : '+JSON.stringify(error);
+  input.focus(); updateContextChips();
+});
+async function loadPreview(requestedEntry){
+  if(!invoke) return;
+  const revision=++previewRevision;
+  byId("preview-error").classList.add("hidden");
+  const note = document.getElementById('preview-sec-note');
+  const frame = document.getElementById('preview-frame');
+  const sel = document.getElementById('preview-entry-select');
+  try{
+    const d = await invoke('api_project_preview', {projectId: curProj(), entry: requestedEntry || null});
+    if(revision !== previewRevision) return;
+    lastPreviewBundle = d;
+    sel.replaceChildren();
+    const list = d.html_files || (d.entry ? [d.entry] : []);
+    for(const f of list){
+      const opt = el('option', '', f);
+      opt.value = f;
+      sel.appendChild(opt);
+    }
+    if(d.entry) sel.value = d.entry;
+    // CRITICAL SECURITY: srcdoc inside sandbox="allow-scripts" (NO allow-same-origin) + strict CSP meta tag
+    frame.onload = () => {
+      if(document.activeElement !== byId('prompt-in') && byId('tab-btn-preview').classList.contains('active')){
+        try{ frame.focus(); }catch(_){}
+      }
+    };
+    const obsHtml = withDiagnostics(d.bundled_html || '', revision);
+    let servedUrl = '';
+    try{
+      const srv = await invoke('serve_nova_preview', { projectId: curProj(), entry: d.entry || 'index.html', bundledHtml: obsHtml });
+      if(srv && srv.ok && srv.url) servedUrl = srv.url;
+    }catch(_){}
+    lastLocalPreviewUrl = servedUrl;
+    if(servedUrl){
+      frame.removeAttribute('srcdoc');
+      frame.src = servedUrl + '?rev=' + revision;
+      const urlIn = byId('browser-url-in');
+      if(urlIn) urlIn.value = 'nova://' + curProj() + '/' + (d.entry || 'index.html');
+      note.textContent = '🌐 Navigateur Intégré Nova · ' + servedUrl + ' · ' + ((d.bundled_html || '').length) + ' o';
+    } else {
+      frame.srcdoc = obsHtml;
+    }
+    const blocked = (d.blocked_external || []).length;
+    note.textContent = '🔒 Sandbox · origine opaque · CSP stricte · ' + d.entry + ' (' + d.bytes + ' o' + (blocked ? (', ' + blocked + ' ext. bloqué') : '') + ')';
+  }catch(_){
+    if(revision !== previewRevision) return;
+    lastPreviewBundle = null;
+    sel.replaceChildren(el('option', '', 'Aucun fichier HTML'));
+    frame.srcdoc = '<!doctype html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\';"></head><body style="background:#0d0e11;color:#a1a7b3;font-family:sans-serif;padding:24px">Aucune page HTML détectée dans ce projet. Demande à Nova Lead en mode Dev de créer une page web !</body></html>';
+    note.textContent = '🔒 Sandbox · origine opaque · aucune page HTML dans ' + curProj();
+  }
+}
+
+async function openPreviewExternally(){
+  const selEntry = byId('preview-entry-select')?.value || undefined;
+  await loadPreview(selEntry);
+  if(!lastPreviewBundle || !lastPreviewBundle.bundled_html) return;
+  try{
+    const r = await invoke('open_preview_in_browser', {
+      projectId: curProj(),
+      entry: lastPreviewBundle.entry || 'index.html',
+      bundledHtml: lastPreviewBundle.bundled_html
+    });
+    appendMsg('preview', 'Aperçu local ouvert dans ton navigateur (aucun déploiement) : ' + r.path);
+  }catch(e){ appendMsg('preview', 'Erreur ouverture navigateur: ' + String(e)); }
+}
+
+// @fichier + image model chips & counter (client-side 640px JPEG compression for old PCs & fast 0€ Vision)
+function compressImageFile(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Lecture image impossible'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Format image invalide'));
+      img.onload = () => {
+        const MAX_DIM = 1280;
+        let w = img.naturalWidth || img.width || 1280;
+        let h = img.naturalHeight || img.height || 720;
+        const scale = Math.min(1, MAX_DIM / Math.max(w, h));
+        w = Math.max(1, Math.round(w * scale));
+        h = Math.max(1, Math.round(h * scale));
+        const c = document.createElement('canvas');
+        c.width = w; c.height = h;
+        const g = c.getContext('2d');
+        g.drawImage(img, 0, 0, w, h);
+        const dataUrl = c.toDataURL('image/jpeg', 0.86);
+        const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+        resolve({name: file.name || ('capture-' + (attachedImages.length + 1) + '.jpg'), dataUrl, kb});
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function extractVideoKeyframesClient(file, maxFrames = 8){
+  return new Promise((resolve, reject) => {
+    const objUrl = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = objUrl;
+    v.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('Format vidéo non supporté par WebView2')); };
+    v.onloadedmetadata = async () => {
+      try{
+        const dur = Number.isFinite(v.duration) && v.duration > 0 ? v.duration : 1.0;
+        const vw = v.videoWidth || 1280, vh = v.videoHeight || 720;
+        const sc = Math.min(1, 1280 / Math.max(vw, vh));
+        const cw = Math.max(2, Math.round(vw * sc)), ch = Math.max(2, Math.round(vh * sc));
+        const c = document.createElement('canvas'); c.width = cw; c.height = ch;
+        const g = c.getContext('2d');
+        const n = dur <= 1.2 ? 3 : maxFrames;
+        const startT = Math.min(0.2, dur * 0.04);
+        const endT = Math.max(startT + 0.05, dur - Math.min(0.25, dur * 0.04));
+        const step = (endT - startT) / Math.max(1, n - 1);
+        const items = [], timestamps = [];
+        for(let i = 0; i < n; i++){
+          const ts = Number((startT + i * step).toFixed(2));
+          await new Promise(res => { v.onseeked = () => res(); v.currentTime = Math.min(dur - 0.02, Math.max(0, ts)); });
+          g.drawImage(v, 0, 0, cw, ch);
+          const dataUrl = c.toDataURL('image/jpeg', 0.82);
+          const kb = Math.max(1, Math.round((dataUrl.length * 0.75) / 1024));
+          items.push({name: (file.name || 'video.mp4') + ' · ' + ts + 's', dataUrl, kb});
+          timestamps.push(ts);
+        }
+        URL.revokeObjectURL(objUrl);
+        resolve({
+          items,
+          meta: {source:'video', filename: file.name || 'video.mp4', duration_s: Number(dur.toFixed(2)), width: vw, height: vh, frame_count: items.length, timestamps}
+        });
+      }catch(err){ URL.revokeObjectURL(objUrl); reject(err); }
+    };
+  });
+}
+
+async function addImageFiles(fileList){
+  const all = Array.from(fileList || []).filter(Boolean);
+  const vidFile = all.find(f => (f.type && f.type.startsWith('video/')) || /\.(mp4|webm|mov|mkv|m4v)$/i.test(f.name || ''));
+  if(vidFile){
+    const ctr = document.getElementById('ctx-counter');
+    if(ctr) ctr.textContent = '🎬 Extraction storyboard vidéo (8 frames)…';
+    try{
+      const sb = await extractVideoKeyframesClient(vidFile, 8);
+      attachedImages.length = 0;
+      sb.items.forEach(it => attachedImages.push(it));
+      attachedVideoMeta = sb.meta;
+    }catch(err){
+      appendMsg('vision', 'Impossible de lire la vidéo : ' + String(err));
+    }
+    updateContextChips();
+    return;
+  }
+  const files = all.filter(f => f.type && f.type.startsWith('image/'));
+  if(!files.length) return;
+  if(attachedVideoMeta){ attachedImages.length = 0; attachedVideoMeta = null; }
+  const target = attachedImages;
+  for(const f of files){
+    if(target.length >= 6) break;
+    try{
+      const item = await compressImageFile(f);
+      if(target.length < 6) target.push(item);
+    }catch(_){}
+  }
+  updateContextChips();
+}
+
+function updateContextChips(){
+  const bar = document.getElementById('ctx-chips-bar');
+  bar.replaceChildren();
+  bar.classList.toggle('hidden', attachedFiles.length === 0 && attachedImages.length === 0);
+  let totalChars = (document.getElementById('prompt-in').value || '').length;
+  if(attachedVideoMeta && attachedImages.length){
+    const chip = el('span', 'img-chip');
+    const thumb = document.createElement('img');
+    thumb.src = attachedImages[0].dataUrl;
+    thumb.alt = attachedVideoMeta.filename || 'video';
+    const rm = el('span', 'chip-x', '×');
+    rm.addEventListener('click', () => {
+      attachedImages.length = 0;
+      attachedVideoMeta = null;
+      updateContextChips();
+    });
+    const totalKb = attachedImages.reduce((a, b) => a + (b.kb || 0), 0);
+    chip.append(thumb, el('span', '', '🎬 ' + String(attachedVideoMeta.filename || 'vidéo').slice(0, 18) + ' (' + attachedImages.length + 'f · ' + attachedVideoMeta.duration_s + 's · ' + totalKb + ' Ko)'), rm);
+    bar.appendChild(chip);
+  } else {
+    for(let i = 0; i < attachedImages.length; i++){
+      const item = attachedImages[i];
+      const chip = el('span', 'img-chip');
+      const thumb = document.createElement('img');
+      thumb.src = item.dataUrl;
+      thumb.alt = item.name;
+      const rm = el('span', 'chip-x', '×');
+      const idx = i;
+      rm.addEventListener('click', () => {
+        attachedImages.splice(idx, 1);
+        updateContextChips();
+      });
+      chip.append(thumb, el('span', '', '🖼 ' + item.name.slice(0, 18) + ' (' + item.kb + ' Ko)'), rm);
+      bar.appendChild(chip);
+    }
+  }
+  for(const f of attachedFiles){
+    totalChars += (attachedCharsEst[f] || 1200);
+    const chip = el('span', 'chip');
+    const rm = el('span', 'chip-x', '×');
+    rm.addEventListener('click', () => {
+      attachedFiles = attachedFiles.filter(x => x !== f);
+      updateContextChips();
+    });
+    chip.append(el('span', '', '@' + f), rm);
+    bar.appendChild(chip);
+  }
+  const tokEst = Math.ceil(totalChars / 4);
+  const imgNote = attachedImages.length ? (attachedImages.length + ' img · ') : '';
+  document.getElementById('ctx-counter').textContent = (totalChars > 0 || attachedImages.length) ? (imgNote + '~' + totalChars + ' car · ~' + tokEst + ' tok') : '';
+}
+
+function attachFile(relPath){
+  if(SENSITIVE_RE.test(relPath)){
+    appendMsg('securite', 'Fichier sensible bloqué par défaut (.env* / *.key / *.pem) : ' + relPath);
+    return;
+  }
+  if(!attachedFiles.includes(relPath) && attachedFiles.length < 6){
+    attachedFiles.push(relPath);
+    if(invoke){
+      invoke('api_workspace_file', {path: 'projects/' + curProj() + '/' + relPath}).then(d => {
+        attachedCharsEst[relPath] = Math.min(6000, (d.output || '').length);
+        updateContextChips();
+      }).catch(() => updateContextChips());
+    } else {
+      updateContextChips();
+    }
+  }
+  document.getElementById('at-popover').classList.add('hidden');
+}
+
+function openAtPopover(filterTxt){
+  if(appMode !== 'dev') return;
+  const pop = document.getElementById('at-popover');
+  pop.replaceChildren();
+  const q = String(filterTxt || '').toLowerCase();
+  const matches = projectFiles.filter(f => !f.endsWith('/') && f.toLowerCase().includes(q)).slice(0, 20);
+  if(!matches.length){
+    pop.appendChild(el('div', 'side-row', 'Aucun fichier correspondant dans le projet'));
+  } else {
+    for(const f of matches){
+      const sens = SENSITIVE_RE.test(f);
+      const row = el('div', 'side-row');
+      row.append(el('span', 'side-row-title', (sens ? '🔒 ' : '📄 ') + f), el('span', 'tag ' + (sens ? 'err' : 'free'), sens ? 'bloqué' : '+ @'));
+      row.addEventListener('click', () => {
+        const ta = document.getElementById('prompt-in');
+        ta.value = ta.value.replace(/@[^\s]*$/, '').trimEnd() + (ta.value.trim() ? ' ' : '');
+        attachFile(f);
+        ta.focus();
+      });
+      pop.appendChild(row);
+    }
+  }
+  pop.classList.remove('hidden');
+}
+
+function toggleConnMode(){
+  const m = document.getElementById('cfg-mode').value;
+  document.getElementById('tailscale-fields').classList.toggle('hidden', m !== 'tailscale');
+  document.getElementById('ssh-fields').classList.toggle('hidden', m !== 'ssh_tunnel');
+}
+
+async function connectVps(isAuto){
+  const st = document.getElementById('cfg-status');
+  const sb = document.getElementById('sb-conn');
+  const dot = document.getElementById('conn-dot');
+  st.textContent = isAuto ? 'Connexion automatique en cours...' : 'Connexion en cours...';
+  if(isAuto){
+    sb.textContent = '↻ Connexion auto au VPS...';
+    sb.style.color = 'var(--warn)';
+    dot.className = 'dot warn';
+  }
+  const profile = {
+    mode: document.getElementById('cfg-mode').value,
+    base_url: document.getElementById('cfg-url').value.trim(),
+    ssh_host: document.getElementById('cfg-ssh-host').value.trim(),
+    ssh_user: document.getElementById('cfg-ssh-user').value.trim() || 'nova-tunnel',
+    ssh_port: Number(document.getElementById('cfg-ssh-port').value) || 22,
+    local_port: 13000
+  };
+  const token = document.getElementById('cfg-token').value.trim() || null;
+  try{
+    const res = await invoke('connect_and_save', {profile, token});
+    document.getElementById('cfg-token').value = '';
+    st.textContent = 'Connecté (' + res.latency_ms + ' ms)';
+    sb.textContent = '● ' + profile.mode + ' (' + res.latency_ms + ' ms)';
+    sb.style.color = 'var(--ok)';
+    dot.className = 'dot ok';
+    document.getElementById('setup-modal').classList.add('hidden');
+    await refreshAll();
+    checkUpdate(false);
+  }catch(err){
+    st.textContent = 'Erreur: ' + String(err);
+    sb.textContent = '✕ Déconnecté';
+    sb.style.color = 'var(--err)';
+    dot.className = 'dot err';
+    document.getElementById('setup-modal').classList.remove('hidden');
+  }
+}
+
+async function loadProjects(){
+  const d = await invoke('api_get_projects');
+  const list = (d.projects && d.projects.length) ? d.projects : [{name:'default'}];
+  const sel = document.getElementById('project-select');
+  let savedProj = '';
+  try{ savedProj = localStorage.getItem('nova_last_project') || ''; }catch(_){}
+  const prev = sel.value || savedProj;
+  sel.replaceChildren();
+  for(const p of list){
+    const opt = el('option', '', p.name);
+    opt.value = p.name;
+    sel.appendChild(opt);
+  }
+  if(prev && list.some(p => p.name === prev)) sel.value = prev;
+  syncWelcomeScreen();
+}
+async function onProjectChanged(){
+  try{ localStorage.setItem('nova_last_project', curProj()); }catch(_){}
+  stopMissionReconnectPoll();
+  setSyncState(false, '● Synchronisé');
+  previewRevision++;
+  pendingPreview=null; rollbackReady=false; activeJobId=null;
+  lastPreviewBundle = null;
+  byId('preview-frame').srcdoc='';
+  byId('preview-error').classList.add('hidden');
+  byId('preview-entry-select').replaceChildren();
+  byId('preview-dot').classList.add('hidden');
+  views.dev=newView();
+  if(appMode==='dev') resetConversation();
+  projectFiles=[]; attachedCharsEst={};
+  for(const name of ['file-tree','file-view-wrap','tab-diffs','term-out','jobs-list','threads-list']){
+    byId(name).replaceChildren();
+  }
+  await Promise.all([loadTree(), loadThreads(), loadMissions(), loadActivity()]);
+  if(byId('tab-btn-preview').classList.contains('active') && projectFiles.some(f => /\.html?$/i.test(f))){
+    loadPreview();
+  }
+  updateLocalFolderUi();
+}
+function smartShortTitle(raw, maxLen){
+  const limit = maxLen || 38;
+  let txt = String(raw || '').trim();
+  txt = txt.replace(/^\[🖼[^\]]*\]\s*/, '').replace(/^🖼\s*\d+\s*image\(s\)[^\n]*\n?/, '').trim();
+  if(!txt) return 'Discussion';
+
+  const head = txt.slice(0, 450);
+  const genericBold = /^(propre|sans\s+aucun\s+bug|unique\s+fichier|seul\s+fichier|architecture|contraintes|règles|regles|important|attention|zéro|zero|objectif)/i;
+  const boldRe = /\*\*([^*\n]{2,64})\*\*/g;
+  let m;
+  while((m = boldRe.exec(head)) !== null){
+    let cand = m[1].replace(/\s+/g, ' ').replace(/^[\s:;\-–—]+|[\s:;\-–—]+$/g, '');
+    if(!cand || genericBold.test(cand)) continue;
+    const q = cand.match(/["«“]([^"»”]{2,36})["»”]/);
+    if(q){
+      const inner = q[1].trim();
+      let prefix = cand.replace(/\s*\(["«“][^"»”]+["»”]\)/, '').trim();
+      if(prefix.length > 18) prefix = prefix.split(/\s+/).slice(0, 2).join(' ');
+      cand = (prefix && !prefix.toLowerCase().includes(inner.toLowerCase())) ? (inner + ' — ' + prefix) : inner;
+    } else {
+      cand = cand.replace(/\s*\([^)]{6,}\)\s*$/, '').trim();
+    }
+    if(cand.length >= 3){
+      return cand.length > limit ? (cand.slice(0, limit - 1).trimEnd() + '…') : cand;
+    }
+  }
+
+  const lines = txt.split(/\r?\n/).map(l => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const personaRe = /^(tu es un|tu es une|agis en|agis comme|comporte-toi|you are a|act as a)\b/i;
+  const useful = lines.filter(l => !personaRe.test(l));
+  let pick = (useful[0] || lines[0] || 'Discussion').replace(/[`*_#]+/g, '').trim();
+  pick = pick.replace(/^(ta mission est de|ton objectif est de|objectif\s*:|mission\s*:)\s*/i, '').trim();
+  pick = pick.replace(/^(créer|creer|crée-moi|cree-moi|crée|cree)\s+(une?\s+version\s+arcade[^d]*de\s+|une?\s+jeu\s+|une?\s+simple\s+|une?\s+|le\s+|la\s+)?/i, '').trim();
+  if(pick) pick = pick.charAt(0).toUpperCase() + pick.slice(1);
+  else pick = 'Discussion';
+  return pick.length > limit ? (pick.slice(0, limit - 1).trimEnd() + '…') : pick;
+}
+
+let cachedThreadsList = [];
+const armedClearTimers = {};
+function armTwoClick(btnId, idleLabel, onConfirm){
+  const btn = document.getElementById(btnId);
+  if(!btn) return;
+  if(btn.classList.contains('armed')){
+    clearTimeout(armedClearTimers[btnId]);
+    btn.classList.remove('armed');
+    btn.textContent = idleLabel;
+    onConfirm();
+    return;
+  }
+  btn.classList.add('armed');
+  btn.textContent = 'Confirmer ?';
+  clearTimeout(armedClearTimers[btnId]);
+  armedClearTimers[btnId] = setTimeout(() => {
+    btn.classList.remove('armed');
+    btn.textContent = idleLabel;
+  }, 4000);
+}
+
+async function deleteThreadRow(tid){
+  const v = views[appMode];
+  if(v.busy && v.id === tid) return;
+  try{
+    await invoke('api_delete_thread', {threadId: tid});
+    if(v.id === tid) resetConversation();
+    await loadThreads();
+  }catch(_){}
+}
+
+async function clearListedThreads(){
+  const v = views[appMode];
+  const targets = cachedThreadsList.filter(t => !(v.busy && t.id === v.id));
+  if(!targets.length) return;
+  const activeDeleted = targets.some(t => t.id === v.id);
+  await Promise.allSettled(targets.map(t => invoke('api_delete_thread', {threadId: t.id})));
+  if(activeDeleted && !v.busy) resetConversation();
+  await loadThreads();
+}
+
+async function deleteMissionRow(jobId){
+  try{
+    await invoke('api_delete_mission', {jobId});
+    await loadMissions();
+  }catch(_){}
+}
+
+async function clearProjectMissions(){
+  try{
+    await invoke('api_clear_missions', {projectId: curProj(), onlyFailed: false});
+    await loadMissions();
+  }catch(_){}
+}
+
+async function loadThreads(){
+  const revision=++listsRevision;
+  try{
+    const args = appMode === 'chat' ? {projectId: null, mode: 'chat'} : {projectId: curProj(), mode: 'dev'};
+    const d = await invoke('api_list_threads', args);
+    if(revision!==listsRevision) return;
+    const box = document.getElementById('threads-list');
+    box.replaceChildren();
+    const list = (d.threads || []).slice(0, 40);
+    cachedThreadsList = list;
+    document.getElementById('threads-count').textContent = String(list.length);
+    const clrBtn = document.getElementById('btn-clear-threads');
+    if(clrBtn) clrBtn.classList.toggle('hidden', list.length === 0);
+    if(!list.length){
+      box.appendChild(el('div', 'side-row-meta', appMode === 'chat' ? 'Aucune discussion Chat' : 'Aucune session Dev'));
+      return;
+    }
+    for(const t of list){
+      const row = el('div', 'side-row' + (t.id === views[appMode].id ? ' active' : ''));
+      const displayTitle = smartShortTitle(t.title || 'Discussion', 32);
+      row.title = t.title || displayTitle;
+      const delBtn = el('button', 'side-row-del', '×');
+      delBtn.type = 'button';
+      delBtn.title = 'Supprimer cette discussion';
+      delBtn.addEventListener('click', ev => { ev.stopPropagation(); deleteThreadRow(t.id); });
+      row.append(el('span', 'side-row-title', displayTitle), el('span', 'side-row-meta', String(t.message_count)), delBtn);
+      row.addEventListener('click', () => openThread(t.id));
+      box.appendChild(row);
+    }
+  }catch(_){}
+}
+function resetConversation(){
+  const v=views[appMode];
+  v.id=null; v.history=[]; v.revision++; v.title='Nouvelle conversation'; v.saved=Promise.resolve(null);
+  if(appMode==='dev') { rollbackReady=false; activeJobId=null; }
+  attachedFiles=[]; attachedImages=[]; attachedVideoMeta=null; byId('prompt-in').value='';
+  byId('chat-box').replaceChildren(); byId('crumb-thread').textContent=v.title;
+  updateContextChips(); syncModes(); syncWelcomeScreen();
+}
+function newThread(){
+  if(views[appMode].busy || views[appMode].loading) return;
+  resetConversation(); loadThreads(); byId('prompt-in').focus();
+}
+async function openThread(tid){
+  const mode=appMode, v=views[mode];
+  if(v.busy || v.loading || v.id===tid) return;
+  v.loading=true; syncModes();
+  try{
+    const d=await invoke('api_get_thread', {threadId:tid});
+    if(appMode!==mode || v!==views[mode]) return;
+    if(d.thread?.mode && d.thread.mode!==mode) return;
+    if(mode==='dev' && d.thread?.project_id && d.thread.project_id!==curProj()) return;
+    resetConversation();
+    v.id=tid; v.title=d.thread?.title || 'Discussion';
+    byId('crumb-thread').textContent=v.title;
+    for(const m of (d.messages || []).slice(-MAX_CHAT_MSGS)){
+      const meta=m.model_used ? m.model_used+(m.fallback_used ? ' (fallback)' : '') : '';
+      appendMsg(m.role,m.content,meta,m.role==='assistant' || m.role==='mission');
+      if(m.role==='user' || m.role==='assistant') v.history.push({role:m.role,content:m.content});
+    }
+    loadThreads();
+  }finally{ v.loading=false; syncModes(); }
+}
+
+async function loadModels(forceRefresh){
+  const st = await invoke('api_models_status', {refresh: !!forceRefresh, probeAll: !!forceRefresh});
+  modelStatusMap = {};
+  orderedModels = (st.models || []).filter(m => m.id !== 'embed-local');
+  orderedModels.sort((a, b) => {
+    const af = a.cost_tier === 'free' ? 0 : 1, bf = b.cost_tier === 'free' ? 0 : 1;
+    if(af !== bf) return af - bf;
+    if(a.id === 'coder-free') return -1;
+    if(b.id === 'coder-free') return 1;
+    return a.id.localeCompare(b.id);
+  });
+  for(const m of orderedModels) modelStatusMap[m.id] = m;
+  updateAgentPillUi();
+  renderModelPopover();
+
+  const warns = st.catalog_warnings || [];
+  const cb = document.getElementById('catalog-banner');
+  if(warns.length){
+    document.getElementById('catalog-text').textContent = '⚠ Catalogue :free — ' + warns.map(w => w.model + ' (' + w.status + ')').join(', ');
+    cb.classList.remove('hidden');
+  } else {
+    cb.classList.add('hidden');
+  }
+}
+
+async function loadTree(){
+  const projectId=curProj();
+  const d = await invoke('api_workspace_tree', {projectId});
+  if(projectId!==curProj()) return;
+  const box = document.getElementById('file-tree');
+  box.replaceChildren();
+  const lines = (d.output || '').split('\n').filter(Boolean);
+  const prefix = 'projects/' + curProj() + '/';
+  projectFiles = lines.map(p => p.startsWith(prefix) ? p.slice(prefix.length) : p);
+  if(!lines.length){ box.appendChild(el('div', 'side-row-meta', 'Projet vide')); return; }
+  const frag = document.createDocumentFragment();
+  for(const p of lines.slice(0, 300)){
+    const short = p.startsWith(prefix) ? p.slice(prefix.length) : p;
+    const row = el('div', 'side-row', (p.endsWith('/') ? '📁 ' : '📄 ') + short);
+    if(!p.endsWith('/')) row.addEventListener('click', () => openFile(p));
+    frag.appendChild(row);
+  }
+  box.appendChild(frag);
+}
+function showFileView(txt){
+  document.getElementById('file-view-wrap').replaceChildren(renderBoundedBlock(txt, false));
+  switchTab('files');
+}
+async function openFile(path){
+  if(!path || path.endsWith('/')) return;
+  const d = await invoke('api_workspace_file', {path});
+  if(appMode!=='dev' || !path.startsWith('projects/'+curProj()+'/')) return;
+  showFileView('# ' + path + '\n\n' + (d.output || ''));
+}
+async function loadRepoMap(){
+  const d = await invoke('api_workspace_repo_map', {projectId: curProj()});
+  showFileView(d.output || '');
+}
+async function runSearch(){
+  const q = document.getElementById('rg-q').value.trim(); if(!q) return;
+  const d = await invoke('api_workspace_search', {projectId: curProj(), query: q});
+  showFileView(d.output || '(aucun résultat)');
+}
+async function runExec(){
+  const raw = document.getElementById('exec-in').value.trim(); if(!raw) return;
+  const p = raw.split(/\s+/);
+  document.getElementById('exec-in').value = '';
+  await invoke('api_workspace_exec', {projectId: curProj(), program: p[0], args: p.slice(1)});
+  await loadActivity();
+}
+async function loadActivity(){
+  const project=curProj();
+  const d = await invoke('api_activity');
+  if(project!==curProj()) return;
+  const prefix='projects/'+project;
+  const evs = (d.events || []).filter(e=>e.path===prefix || e.path?.startsWith(prefix+'/'));
+  const diffsBox = document.getElementById('tab-diffs');
+  const termBox = document.getElementById('term-out');
+  diffsBox.replaceChildren();
+  termBox.replaceChildren();
+  for(const e of evs.filter(x => x.kind === 'diff').slice(-MAX_ACTIVITY_CARDS)){
+    const c = el('div', 'card');
+    let addN = 0, delN = 0;
+    for(const ln of String(e.detail || '').split('\n')){
+      if(ln.startsWith('+') && !ln.startsWith('+++')) addN++;
+      else if(ln.startsWith('-') && !ln.startsWith('---')) delN++;
+    }
+    const hdr = el('div', 'diff-hdr-row');
+    hdr.appendChild(el('div', 'side-row-meta', e.summary));
+    if(addN || delN){
+      const st = el('span', 'diff-stats');
+      if(addN) st.appendChild(el('span', 'diff-add', '+' + addN));
+      if(delN) st.appendChild(el('span', 'diff-del', '-' + delN));
+      hdr.appendChild(st);
+    }
+    c.append(hdr, renderBoundedBlock(e.detail || '', true));
+    diffsBox.appendChild(c);
+  }
+  if(!diffsBox.childElementCount) diffsBox.appendChild(el('div','side-row-meta','Aucune modification récente pour ce projet.'));
+  for(const e of evs.filter(x => x.kind === 'exec' || x.kind === 'lint').slice(-MAX_ACTIVITY_CARDS)){
+    const c = el('div', 'card');
+    c.append(el('div', 'side-row-meta', e.summary), renderBoundedBlock(e.detail || '', false));
+    termBox.appendChild(c);
+  }
+}
+async function loadPlugins(){
+  const d = await invoke('api_plugins');
+  const box = document.getElementById('tab-plugins');
+  box.replaceChildren();
+  for(const h of (d.hooks || [])) box.appendChild(el('div', 'card', '🪝 ' + h.id + ' (' + h.phase + ') — ' + h.description));
+  for(const p of (d.plugins || [])) box.appendChild(el('div', 'card', '🔌 ' + p.name + ' [' + p.kind + '] — ' + p.description));
+}
+async function loadMissions(){
+  const project=curProj();
+  const d = await invoke('api_list_missions');
+  if(project!==curProj()) return;
+  const box = document.getElementById('jobs-list');
+  box.replaceChildren();
+  const list = (d.missions || []).filter(j=>j.project_id===project).slice(0, 12);
+  const clrBtn = document.getElementById('btn-clear-missions');
+  if(clrBtn) clrBtn.classList.toggle('hidden', !list.some(j => ['completed','failed','cancelled'].includes(j.status)));
+  if(!list.length){
+    box.appendChild(el('div', 'side-row-meta', 'Aucune mission récente'));
+    return;
+  }
+  for(const j of list){
+    const row = el('div', 'side-row');
+    const shortObj = smartShortTitle(j.objective || j.job_id || '', 24);
+    row.title = (j.objective || j.job_id || '') + ' [' + j.status + ']';
+    row.append(
+      el('span', 'side-row-title', shortObj),
+      el('span', 'tag ' + (j.status === 'completed' ? 'ok' : j.status === 'failed' ? 'err' : 'warn'), j.status)
+    );
+    if(['completed','failed','cancelled'].includes(j.status)){
+      const delBtn = el('button', 'side-row-del', '×');
+      delBtn.type = 'button';
+      delBtn.title = 'Supprimer cette mission';
+      delBtn.addEventListener('click', ev => { ev.stopPropagation(); deleteMissionRow(j.job_id); });
+      row.appendChild(delBtn);
+    }
+    box.appendChild(row);
+  }
+}
+async function loadObsAndCosts(){
+  const [d, pc] = await Promise.all([invoke('api_observability'), invoke('api_observability_projects')]);
+  const oc = d.openrouter_credits || {};
+  const sb = document.getElementById('sb-budget');
+  if(oc.available){
+    const rem = Number(oc.remaining_usd || 0);
+    const tot = Math.max(0.01, Number(oc.total_credits_usd || 10));
+    const pct = Math.max(0, Math.min(100, Math.round((rem / tot) * 100)));
+    const low = !!oc.low_credit_alert || !!oc.floor_triggered || rem < 1.0;
+    sb.textContent = (low ? '⚠ ' : '') + 'OpenRouter: $' + rem.toFixed(2) + (oc.stale ? ' [PÉRIMÉ]' : '');
+    sb.style.color = (low || oc.stale) ? 'var(--err)' : 'var(--ok)';
+    document.getElementById('usage-or-pct').textContent = '$' + rem.toFixed(2) + ' (' + pct + '%)';
+    document.getElementById('usage-or-sub').textContent = 'Plancher $' + Number(oc.hard_floor_usd || 1).toFixed(2) + (oc.stale ? ' · périmé' : ' · frais');
+    const ring = document.getElementById('usage-or-ring');
+    ring.setAttribute('stroke-dashoffset', String(56.5 - (56.5 * pct) / 100));
+    ring.setAttribute('stroke', low ? '#ef4444' : '#34d399');
+  } else {
+    sb.textContent = 'Crédit: indisponible';
+    sb.style.color = 'var(--warn)';
+  }
+  document.getElementById('sb-backup').textContent = 'Backup: ' + (d.autoupdate?.status || '?');
+
+  const projs = pc.projects || [];
+  const t = pc.totals || {};
+  const freeSum = projs.reduce((a, p) => a + Number(p.free_calls || 0), 0);
+  const totCalls = Math.max(1, Number(t.calls_count || 0));
+  document.getElementById('usage-eco-pct').textContent = Math.round((freeSum / totCalls) * 100) + '% 0€';
+  document.getElementById('usage-eco-sub').textContent = freeSum + '/' + (t.calls_count || 0) + ' appels gratuits';
+
+  const mini = document.getElementById('usage-proj-mini');
+  mini.replaceChildren();
+  for(const p of projs.slice(0, 5)){
+    mini.appendChild(el('div', '', p.project_id + ': ' + p.calls_count + ' app · $' + Number(p.estimated_cost_usd || 0).toFixed(4)));
+  }
+
+  const box = document.getElementById('tab-costs');
+  box.replaceChildren();
+  const kpi = el('div', 'kpi-grid');
+  const freePct = Math.round((freeSum / totCalls) * 100);
+  const kpis = [
+    ['Appels LLM', String(t.calls_count || 0)],
+    ['Part Gratuite 0€', freePct + '%'],
+    ['Tokens In / Out', Math.round((t.tokens_in || 0)/1000) + 'k / ' + Math.round((t.tokens_out || 0)/1000) + 'k'],
+    ['Coût Estimé', '$' + Number(t.estimated_cost_usd || 0).toFixed(4)],
+  ];
+  for(const [lbl, val] of kpis){
+    const tile = el('div', 'kpi-tile');
+    tile.append(el('span', 'kpi-lbl', lbl), el('span', 'kpi-val', val));
+    kpi.appendChild(tile);
+  }
+  box.appendChild(kpi);
+  for(const p of projs){
+    const c = el('div', 'card');
+    c.append(el('div', 'brand', p.project_id + ' — $' + Number(p.estimated_cost_usd || 0).toFixed(5)), el('pre', '', 'Gratuits: ' + p.free_calls + ' | Payants: ' + p.paid_calls + '\nMissions: ' + p.missions_count + ' | Chats: ' + p.chat_count + '\nTokens: ' + p.tokens_in + ' in / ' + p.tokens_out + ' out'));
+    box.appendChild(c);
+  }
+}
+
+// NOVA.md modal
+async function openNovaMd(){
+  document.getElementById('novamd-status').textContent = 'Chargement...';
+  document.getElementById('novamd-modal').classList.remove('hidden');
+  try{
+    const d = await invoke('api_get_nova_md', {projectId: curProj()});
+    document.getElementById('novamd-editor').value = d.exists ? d.content : d.template;
+    document.getElementById('novamd-status').textContent = d.exists ? 'NOVA.md existant chargé' : 'Modèle pré-rempli (non encore enregistré)';
+  }catch(e){ document.getElementById('novamd-status').textContent = 'Erreur: ' + String(e); }
+}
+async function saveNovaMd(){
+  const content = document.getElementById('novamd-editor').value;
+  const r = await invoke('api_save_nova_md', {projectId: curProj(), content});
+  document.getElementById('novamd-status').textContent = '✓ Enregistré (' + r.bytes + ' octets)';
+  loadTree();
+}
+async function generateNovaMd(){
+  document.getElementById('novamd-status').textContent = 'Génération 0 € depuis Repo Map...';
+  const r = await invoke('api_generate_nova_md', {projectId: curProj(), save: false});
+  document.getElementById('novamd-editor').value = r.content || '';
+  document.getElementById('novamd-status').textContent = '✓ Généré (0 € · ' + r.model_used + ') — clique Enregistrer pour sauver';
+}
+
+// Git Commit modal
+async function openCommitModal(){
+  document.getElementById('commit-modal').classList.remove('hidden');
+  document.getElementById('commit-status').textContent = 'Lecture git status...';
+  document.getElementById('commit-files').replaceChildren();
+  try{
+    const st = await invoke('api_git_status', {projectId: curProj()});
+    if(!st.is_git){
+      document.getElementById('commit-branch').textContent = 'Projet non-Git';
+      document.getElementById('commit-status').textContent = 'Ce projet ne possède pas de dépôt Git.';
+      return;
+    }
+    document.getElementById('commit-branch').textContent = 'Branche : ' + st.branch + ' (' + (st.files || []).length + ' fichier(s) modifié(s))';
+    const box = document.getElementById('commit-files');
+    for(const f of (st.files || [])){
+      const row = el('div', 'side-row');
+      row.append(el('span', 'side-row-title', '[' + f.status + '] ' + f.path), el('span', 'tag ' + (f.sensitive ? 'err' : 'ok'), f.sensitive ? '🔒 ignoré' : 'inclus'));
+      box.appendChild(row);
+    }
+    document.getElementById('commit-status').textContent = st.diff_stat || 'Prêt à commiter.';
+  }catch(e){ document.getElementById('commit-status').textContent = 'Erreur: ' + String(e); }
+}
+async function confirmCommit(){
+  const msg = document.getElementById('commit-msg').value.trim();
+  if(!msg){ document.getElementById('commit-status').textContent = 'Saisis un message de commit.'; return; }
+  document.getElementById('commit-status').textContent = 'Commit en cours...';
+  try{
+    const r = await invoke('api_git_commit', {projectId: curProj(), message: msg, files: [], confirm: true});
+    document.getElementById('commit-status').textContent = '✓ Commit ' + r.commit_sha + ' (' + (r.files_committed || []).length + ' fichier(s))';
+    document.getElementById('commit-msg').value = '';
+    loadActivity();
+  }catch(e){ document.getElementById('commit-status').textContent = 'Erreur: ' + String(e); }
+}
+
+// Project Create + Native Windows Folder Picker & Local PC Auto-Sync
+let selectedLocalFolder = null; // {path, name, suggested_name, file_count}
+let createParentDir = '';
+
+function getSavedParentDir(){
+  try{ return localStorage.getItem('nova_default_parent_dir') || ''; }catch(_){ return ''; }
+}
+function saveParentDir(p){
+  createParentDir = p || '';
+  try{ if(p) localStorage.setItem('nova_default_parent_dir', p); }catch(_){}
+  const lbl = byId('create-parent-path');
+  if(lbl) lbl.textContent = createParentDir || 'Bureau (par défaut)';
+  updateCreatePreview();
+}
+async function ensureDefaultParentDir(){
+  const saved = getSavedParentDir();
+  if(saved){ saveParentDir(saved); return; }
+  if(!invoke) return;
+  try{
+    const d = await invoke('get_default_desktop_dir');
+    if(d && d.path) saveParentDir(d.path);
+  }catch(_){}
+}
+function updateCreatePreview(){
+  const raw = (byId('new-proj-name')?.value || '').trim();
+  const slug = slugifyProjInput(raw);
+  const prev = byId('proj-create-preview');
+  if(!prev) return;
+  if(!raw){ prev.textContent = ''; return; }
+  const useLocal = byId('chk-create-local')?.checked !== false;
+  if(useLocal && createParentDir){
+    const sep = createParentDir.includes('\\') ? '\\' : '/';
+    const base = createParentDir.replace(/[\\/]+$/, '');
+    prev.textContent = '→ Dossier PC : ' + base + sep + raw + ' (projet : ' + (slug || 'invalide') + ')';
+  } else {
+    prev.textContent = '→ ID projet : ' + (slug || '(invalide)');
+  }
+}
+
+function slugifyProjInput(raw){
+  return String(raw || '')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .trim().toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/^[-.]+|[-.]+$/g, '')
+    .slice(0, 48);
+}
+
+function getLinkedFolderMap(){
+  try{ return JSON.parse(localStorage.getItem('nova_local_folders_v1') || '{}') || {}; }catch(_){ return {}; }
+}
+function saveLinkedFolder(proj, folderPath, autoSync){
+  const map = getLinkedFolderMap();
+  if(folderPath) map[proj] = { path: folderPath, autoSync: autoSync !== false };
+  else delete map[proj];
+  try{ localStorage.setItem('nova_local_folders_v1', JSON.stringify(map)); }catch(_){}
+  updateLocalFolderUi();
+}
+function getLinkedFolder(proj){
+  const entry = getLinkedFolderMap()[proj];
+  return entry && typeof entry.path === 'string' && entry.path ? entry : null;
+}
+
+function updateLocalFolderUi(){
+  const proj = curProj();
+  const linked = getLinkedFolder(proj);
+  const pathText = selectedLocalFolder?.path || linked?.path || '';
+  const pathEl = byId('local-folder-path');
+  const actionsEl = byId('local-folder-actions');
+  const openBtn = byId('btn-open-local-folder');
+  const autoWrap = byId('auto-sync-wrap');
+  const autoChk = byId('chk-auto-sync');
+  const topBtn = byId('btn-local-sync-top');
+  const openTopBtn = byId('btn-open-folder-top');
+
+  if(pathText){
+    pathEl.textContent = (linked && linked.path === pathText ? '🔗 Lié à ' + proj + ' : ' : '📂 Dossier choisi : ') + pathText;
+    actionsEl.classList.remove('hidden');
+    openBtn.classList.remove('hidden');
+    autoWrap.classList.remove('hidden');
+    autoChk.checked = linked ? linked.autoSync !== false : true;
+  } else {
+    pathEl.textContent = 'Aucun dossier PC lié au projet "' + proj + '"';
+    actionsEl.classList.add('hidden');
+    openBtn.classList.add('hidden');
+    autoWrap.classList.add('hidden');
+  }
+  if(linked){
+    const shortFolder = linked.path.replace(/[\\/]+$/, '').split(/[\\/]/).pop() || proj;
+    topBtn.classList.remove('hidden');
+    topBtn.title = 'Forcer la synchro de "' + proj + '" vers ' + linked.path;
+    if(openTopBtn){
+      openTopBtn.classList.remove('hidden');
+      openTopBtn.textContent = '📁 ' + shortFolder.slice(0, 18);
+      openTopBtn.title = 'Ouvrir ' + linked.path + ' dans l\'Explorateur Windows';
+    }
+  } else {
+    topBtn.classList.add('hidden');
+    if(openTopBtn) openTopBtn.classList.add('hidden');
+  }
+}
+
+function openProjectModal(){
+  selectedLocalFolder = null;
+  byId('proj-create-status').textContent = '';
+  byId('proj-create-preview').textContent = '';
+  byId('local-folder-status').textContent = '';
+  byId('import-status').textContent = '';
+  ensureDefaultParentDir();
+  updateLocalFolderUi();
+  byId('project-modal').classList.remove('hidden');
+  byId('new-proj-name').focus();
+}
+
+async function pickParentDirForCreate(){
+  if(!invoke) return;
+  try{
+    const res = await invoke('pick_local_folder');
+    if(res && !res.cancelled && res.path){
+      saveParentDir(res.path);
+    }
+  }catch(err){
+    const st = byId('proj-create-status');
+    st.style.color = 'var(--err)';
+    st.textContent = 'Erreur choix emplacement : ' + String(err);
+  }
+}
+
+async function createProjectFromModal(){
+  if(appMode!=='dev' || views.dev.busy || views.dev.loading) return;
+  const raw = byId('new-proj-name').value.trim();
+  const st = byId('proj-create-status');
+  if(!raw){
+    st.style.color = 'var(--warn)';
+    st.textContent = 'Saisis un nom de projet (ex: mon-site-web).';
+    byId('new-proj-name').focus();
+    return;
+  }
+  const slug = slugifyProjInput(raw);
+  if(!slug || !/^[a-z0-9]/.test(slug)){
+    st.style.color = 'var(--err)';
+    st.textContent = 'Nom invalide : utilise des lettres ou chiffres (ex: mon-projet).';
+    return;
+  }
+  const createLocal = byId('chk-create-local')?.checked !== false;
+  const btn = byId('btn-proj-create');
+  btn.disabled = true;
+  btn.textContent = 'Création...';
+  st.style.color = 'var(--muted)';
+  st.textContent = createLocal ? ('Création du dossier PC "' + raw + '" et liaison auto...') : ('Création du projet "' + slug + '"...');
+  try{
+    let createdLocalPath = '';
+    if(createLocal){
+      const loc = await invoke('create_local_project_folder', {
+        parentDir: createParentDir || null,
+        folderName: raw
+      });
+      createdLocalPath = loc?.path || '';
+    }
+    await invoke('api_create_project', {name: slug});
+    if(createdLocalPath){
+      saveLinkedFolder(slug, createdLocalPath, true);
+    }
+    byId('new-proj-name').value = '';
+    byId('proj-create-preview').textContent = '';
+    await loadProjects();
+    byId('project-select').value = slug;
+    await onProjectChanged();
+    st.style.color = 'var(--ok)';
+    st.textContent = createdLocalPath
+      ? ('✓ Dossier créé et lié automatiquement : ' + createdLocalPath)
+      : ('✓ Projet "' + slug + '" créé et sélectionné.');
+    setTimeout(() => byId('project-modal').classList.add('hidden'), 500);
+  }catch(err){
+    st.style.color = 'var(--err)';
+    st.textContent = 'Erreur création : ' + String(err);
+  }finally{
+    btn.disabled = false;
+    btn.textContent = 'Créer';
+  }
+}
+
+async function pickLocalFolderAction(){
+  const st = byId('local-folder-status');
+  st.style.color = 'var(--muted)';
+  st.textContent = 'Ouverture du sélecteur de dossier Windows...';
+  try{
+    const res = await invoke('pick_local_folder');
+    if(!res || res.cancelled){
+      st.textContent = 'Sélection annulée.';
+      return;
+    }
+    selectedLocalFolder = res;
+    updateLocalFolderUi();
+    // Auto-link & activate immediately in 1 click so files always land directly inside this PC folder!
+    const targetProj = res.suggested_name || slugifyProjInput(res.name) || curProj();
+    st.style.color = 'var(--muted)';
+    st.textContent = 'Liaison automatique de "' + res.name + '" (' + res.file_count + ' fichier(s))...';
+    const imp = await invoke('import_local_folder', {
+      folderPath: res.path,
+      projectId: targetProj,
+      createIfMissing: true,
+      prune: true
+    });
+    const finalProj = imp?.project_id || targetProj;
+    saveLinkedFolder(finalProj, res.path, true);
+    await loadProjects();
+    byId('project-select').value = finalProj;
+    await onProjectChanged();
+    st.style.color = 'var(--ok)';
+    st.textContent = '✓ Dossier lié automatiquement ! Tous les fichiers générés iront directement dans ' + res.path;
+    const sbMode = byId('sb-mode');
+    if(sbMode){
+      sbMode.style.color = 'var(--ok)';
+      sbMode.textContent = '📂 Dossier PC actif : ' + res.path;
+    }
+    setTimeout(() => byId('project-modal').classList.add('hidden'), 650);
+  }catch(err){
+    st.style.color = 'var(--err)';
+    st.textContent = 'Erreur liaison dossier : ' + String(err);
+  }
+}
+
+async function syncActiveProjectToLocal(silent, targetProj){
+  const proj = targetProj || curProj();
+  const linked = getLinkedFolder(proj);
+  const folderPath = (!targetProj && selectedLocalFolder?.path) || linked?.path;
+  if(!folderPath) return;
+  const st = byId('local-folder-status');
+  if(!silent){
+    st.style.color = 'var(--muted)';
+    st.textContent = 'Synchronisation VPS → PC en cours...';
+  }
+  try{
+    const r = await invoke('sync_project_to_local_folder', {projectId: proj, folderPath, pruneLocal: true});
+    delete _pcWatchLastFp[proj];
+    const autoPref = linked ? (linked.autoSync !== false) : byId('chk-auto-sync').checked;
+    saveLinkedFolder(proj, folderPath, silent ? autoPref : byId('chk-auto-sync').checked);
+    const delTxt = (r.deleted_count > 0) ? (' · ' + r.deleted_count + ' supprimé(s)') : '';
+    const msg = '✓ ' + r.written_count + ' fichier(s) synchronisé(s)' + delTxt + ' dans ' + r.folder_path;
+    if(!silent){
+      st.style.color = 'var(--ok)';
+      st.textContent = msg;
+    } else {
+      const sbMode = byId('sb-mode');
+      sbMode.style.color = 'var(--ok)';
+      sbMode.textContent = '📂 Sync PC : ' + r.written_count + ' fichier(s)' + delTxt + ' → ' + proj;
+    }
+  }catch(err){
+    if(!silent){
+      st.style.color = 'var(--err)';
+      st.textContent = 'Erreur synchro PC : ' + String(err);
+    } else {
+      const sbMode = byId('sb-mode');
+      sbMode.style.color = 'var(--warn)';
+      sbMode.textContent = '⚠ Sync PC (' + proj + ') : ' + String(err).slice(0, 60);
+    }
+  }
+}
+
+async function importSelectedFolderToVps(){
+  if(appMode!=='dev' || views.dev.busy || views.dev.loading) return;
+  const linked = getLinkedFolder(curProj());
+  const folderPath = selectedLocalFolder?.path || linked?.path;
+  if(!folderPath) return;
+  const st = byId('local-folder-status');
+  const suggested = selectedLocalFolder?.suggested_name || slugifyProjInput(curProj());
+  const targetProj = slugifyProjInput(byId('new-proj-name').value.trim()) || suggested || curProj();
+  st.style.color = 'var(--muted)';
+  st.textContent = 'Création/import vers projet "' + targetProj + '"...';
+  try{
+    const r = await invoke('import_local_folder', {
+      folderPath,
+      projectId: targetProj,
+      createIfMissing: true,
+      prune: true
+    });
+    const finalProj = r.project_id || targetProj;
+    saveLinkedFolder(finalProj, folderPath, byId('chk-auto-sync').checked);
+    await loadProjects();
+    byId('project-select').value = finalProj;
+    await onProjectChanged();
+    st.style.color = 'var(--ok)';
+    const delTxt = (r.deleted_count > 0) ? (', ' + r.deleted_count + ' ancien(s) supprimé(s) sur VPS') : '';
+    if(r.empty_folder){
+      st.textContent = '✓ Dossier vide synchronisé avec "' + finalProj + '"' + delTxt + ' ! Tout repart proprement de zéro.';
+    } else {
+      st.textContent = '✓ Projet "' + finalProj + '" miroir PC→VPS : ' + (r.imported_count || 0) + ' fichier(s)' + delTxt + ', lié à ' + folderPath;
+    }
+  }catch(err){
+    st.style.color = 'var(--err)';
+    st.textContent = 'Erreur import dossier : ' + String(err);
+  }
+}
+
+let _pcWatchLastFp = {};
+let _pcWatchBusy = false;
+async function pollLinkedPcFolderMirror(){
+  if(_pcWatchBusy || activeJobId || !byId('setup-modal')?.classList.contains('hidden')) return;
+  const proj = curProj();
+  if(!proj) return;
+  const linked = getLinkedFolder(proj);
+  if(!linked?.path || linked.autoSync === false) return;
+  _pcWatchBusy = true;
+  try{
+    const fp = await invoke('fingerprint_local_folder', {folderPath: linked.path});
+    const prev = _pcWatchLastFp[proj];
+    _pcWatchLastFp[proj] = fp;
+    if(!prev) return; // Baseline established on first tick
+    if(!fp.exists){
+      const r = await invoke('import_local_folder', {folderPath: linked.path, projectId: proj, createIfMissing: false, prune: true});
+      if(r?.vps_purged){
+        saveLinkedFolder(proj, '', false);
+        delete _pcWatchLastFp[proj];
+        const sb = byId('sb-mode');
+        if(sb) sb.textContent = '🗑 Dossier PC supprimé → VPS purgé (0 trace) : ' + proj;
+        setSyncState(false, '● VPS purgé (0 trace)');
+        await loadProjects().catch(()=>{});
+        await onProjectChanged().catch(()=>{});
+      }
+      return;
+    }
+    if(fp.fingerprint !== prev.fingerprint){
+      setSyncState(true, '◌ Sync PC→VPS…');
+      const r = await invoke('import_local_folder', {folderPath: linked.path, projectId: proj, createIfMissing: false, prune: true});
+      const sb = byId('sb-mode');
+      if(r?.wiped_clean){
+        if(sb) sb.textContent = '🗑 Dossier PC vidé → VPS purgé intégralement (0 sauvegarde)';
+        setSyncState(false, '● VPS purgé (0 trace)');
+        await onProjectChanged().catch(()=>{});
+      } else if(r?.deleted_count > 0 || r?.imported_count > 0){
+        const dTxt = r.deleted_count > 0 ? (' · ' + r.deleted_count + ' supprimé(s) sur VPS') : '';
+        if(sb) sb.textContent = '🔄 Synchro auto PC→VPS : ' + (r.imported_count || 0) + ' fichier(s)' + dTxt;
+        setSyncState(false, '● Synchronisé');
+        await Promise.all([loadTree().catch(()=>{}), loadActivity().catch(()=>{})]);
+        if(projectFiles.some(f => /\.html?$/i.test(f))) loadPreview().catch(()=>{});
+      } else {
+        setSyncState(false, '● Synchronisé');
+      }
+    }
+  }catch(_){} finally{ _pcWatchBusy = false; }
+}
+setInterval(pollLinkedPcFolderMirror, 3500);
+
+async function openLinkedLocalFolder(){
+  const linked = getLinkedFolder(curProj());
+  const folderPath = selectedLocalFolder?.path || linked?.path;
+  if(!folderPath) return;
+  try{
+    await invoke('open_local_folder', {folderPath});
+  }catch(err){
+    byId('local-folder-status').style.color = 'var(--err)';
+    byId('local-folder-status').textContent = 'Erreur ouverture Explorateur : ' + String(err);
+  }
+}
+
+async function handleLocalImport(ev){
+  const files = Array.from(ev.target.files || []).slice(0, 50);
+  ev.target.value = '';
+  if(!files.length) return;
+  const st = document.getElementById('import-status');
+  st.style.color = 'var(--muted)';
+  st.textContent = 'Import de ' + files.length + ' fichier(s)...';
+  const payload = [];
+  for(const f of files){
+    const txt = await f.text();
+    payload.push({path: f.webkitRelativePath || f.name, content: txt, encoding: 'utf8'});
+  }
+  try{
+    const r = await invoke('api_import_project_files', {projectId: curProj(), files: payload});
+    st.style.color = 'var(--ok)';
+    st.textContent = '✓ ' + r.imported_count + ' importé(s), ' + (r.skipped || []).length + ' ignoré(s).';
+    loadTree();
+  }catch(e){
+    st.style.color = 'var(--err)';
+    st.textContent = 'Erreur: ' + String(e);
+  }
+}
+
+// Export Audit .md
+async function exportAuditMd(){
+  try{
+    const r = await invoke('api_export_audit_md', {projectId: curProj()});
+    appendMsg('audit-export', '✓ Rapport d\'audit enregistré sur ton PC :\n' + r.path + ' (' + r.bytes + ' octets)');
+  }catch(e){ appendMsg('audit-export', 'Erreur export: ' + String(e)); }
+}
+
+// One-Click Diagnostic
+async function runDiagnostic(){
+  document.getElementById('diag-modal').classList.remove('hidden');
+  const box = document.getElementById('diag-content');
+  box.replaceChildren(el('div', 'card', 'Diagnostic en cours (0 €)...'));
+  try{
+    const d = await invoke('run_one_click_diagnostic');
+    box.replaceChildren();
+    const t = d.tunnel || {};
+    box.appendChild(el('div', 'card', '🔌 Tunnel SSH : ' + (t.state || 'n/a') + ' | Latence: ' + (d.latency_ms ?? '?') + ' ms | Desktop v' + (d.desktop_version || '?') + ' / Serveur v' + (d.version || '?')));
+    const svc = Object.entries(d.services || {}).map(([k, v]) => (v ? '✓ ' : '✕ ') + k).join('  ');
+    box.appendChild(el('div', 'card', '🖥 Services : ' + svc));
+    const ws = d.web_search || {};
+    box.appendChild(el('div', 'card', '🌐 Recherche Web : ' + (ws.strategy || 'option_a_rust_tools') + ' (' + (ws.engines || []).join(', ') + ')'));
+    const fm = (d.free_models || []).map(m => m.id + ' [' + m.status + ' · ' + m.privacy_tier + ']').join('\n');
+    const c1 = el('div', 'card'); c1.append(el('div', 'side-row-meta', 'Modèles gratuits (:free / local)'), el('pre', '', fm || 'aucun')); box.appendChild(c1);
+    const oc = d.openrouter_credits || {};
+    box.appendChild(el('div', 'card', '💳 OpenRouter : $' + Number(oc.remaining_usd || 0).toFixed(4) + ' restants | stale=' + String(!!oc.stale) + ' | plancher=$' + Number(oc.hard_floor_usd || 1).toFixed(2)));
+    const bk = d.backups || {};
+    box.appendChild(el('div', 'card', '💾 Backups (' + (bk.status || '?') + ' · ' + (bk.last_run || '?') + ')\nai_platform: ' + (bk.postgres_backup || '—') + '\nnova_chat: ' + (bk.nova_chat_backup || '—') + '\nQdrant: ' + JSON.stringify(bk.qdrant_snapshots || [])));
+  }catch(e){ box.replaceChildren(el('div', 'card', 'Erreur diagnostic: ' + String(e))); }
+}
+
+async function runAudit(){
+  const a = await invoke('api_run_plugin', {name: 'security_audit', projectId: curProj()});
+  appendMsg('nova:security_audit', a.output || '');
+  const w = await invoke('api_run_plugin', {name: 'wasm_custom_auditor', projectId: curProj()});
+  appendMsg('nova:wasm_custom_auditor', w.output || '');
+}
+
+async function sendPrompt(){
+  const mode=appMode, view=views[mode];
+  if(view.busy || view.loading) return;
+  const project=mode==='dev' ? curProj() : 'general';
+  const ta = document.getElementById('prompt-in');
+  const rawText = ta.value.trim();
+  const imgsToSend = attachedImages.map(x => x.dataUrl);
+  const videoMetaToSend = attachedVideoMeta ? Object.assign({}, attachedVideoMeta) : null;
+  if(!rawText && !imgsToSend.length) return;
+  const text = rawText || (videoMetaToSend
+    ? (appMode === 'dev' ? 'Reproduis fidèlement le site/application et toutes les animations visibles dans cette vidéo modèle.' : 'Décris et analyse cette vidéo.')
+    : (appMode === 'dev' ? 'Reproduis fidèlement le design, la palette et les composants de cette image modèle sur ce projet.' : 'Décris et analyse cette image.'));
+
+  // Instant client-side slash commands (0 ms, 0 network)
+  const lowerCmd = text.toLowerCase();
+  if(lowerCmd === '/clear' || lowerCmd === '/new' || lowerCmd === '/reset'){
+    ta.value = '';
+    attachedFiles = [];
+    attachedImages = [];
+    attachedVideoMeta = null;
+    updateContextChips();
+    await newThread();
+    return;
+  }
+
+  const effModel = manualModelOverride || 'fast-free';
+  const minfo = modelStatusMap[effModel];
+  if(ecoMode && minfo && minfo.cost_tier === 'paid'){
+    appendMsg('eco-guard', 'Mode Éco (0 €) actif : l\'alias payant "' + effModel + '" est bloqué. Passe en "Automatique" ou désactive le verrou Éco dans Avancé.');
+    return;
+  }
+
+  const filesToSend = appMode === 'dev' ? attachedFiles.slice() : [];
+  ta.value = '';
+  attachedFiles = [];
+  attachedImages = [];
+  attachedVideoMeta = null;
+  updateContextChips();
+
+  view.busy=true;
+  view.status=mode==='dev'?'Préparation de la mission…':'Réponse en cours…';
+  const recent = view.history.filter(m=>m.role==='user').slice(-4).map(m=>m.content.slice(0,360));
+  view.history.push({role:'user', content:text});
+  view.history=view.history.slice(-MAX_CHAT_MSGS);
+  const revision=view.revision;
+  let threadPromise=Promise.resolve(view.id);
+  if(!view.id){
+    const niceTitle = smartShortTitle(text, 44);
+    view.title=niceTitle;
+    byId('crumb-thread').textContent=view.title;
+    threadPromise=invoke('api_create_thread',{projectId:project,title:niceTitle,model:effModel,mode})
+      .then(r=>{
+        const tid=r.thread?.id || null;
+        if(view.revision===revision) view.id=tid;
+        return tid;
+      }).catch(()=>null);
+  }
+  syncModes();
+  const prefixNotes = [];
+  if(videoMetaToSend) prefixNotes.push('🎬 Vidéo (' + imgsToSend.length + ' frames · ' + videoMetaToSend.duration_s + 's)');
+  else if(imgsToSend.length) prefixNotes.push('🖼 ' + imgsToSend.length + ' image(s) modèle');
+  if(filesToSend.length) prefixNotes.push(filesToSend.map(f => '@' + f).join(' '));
+  appendMsg('user', (prefixNotes.length ? (prefixNotes.join(' · ') + '\n') : '') + text, '', false, imgsToSend);
+  const storedUserTxt = (imgsToSend.length ? ('[🖼 ' + imgsToSend.length + ' image(s) modèle]\n') : '') + text;
+  // Sequence user/reply writes even for an instant answer on a brand new thread.
+  view.saved=threadPromise.then(async tid=>{
+    if(tid) await invoke('api_add_thread_message',{threadId:tid,role:'user',content:storedUserTxt,modelUsed:null,fallbackUsed:false});
+    return tid;
+  }).catch(()=>null);
+  if(mode==='chat'){
+    stoppedChat=false;
+    chatBuf = '';
+    activeMsg = appendMsg('Nova Chat', '', '', true);
+    activeMsg.pre.classList.add('typing-hint');
+    activeMsg.pre.textContent = imgsToSend.length ? '👁 Analyse visuelle en cours...' : '…';
+    try{
+      const useWeb = webSearchPref === 'on' ? true : (webSearchPref === 'off' ? false : null);
+      const res = await invoke('api_stream_chat_assist', {
+        req: {
+          messages: view.history.slice(-14),
+          model: manualModelOverride || null,
+          stream: true,
+          eco_mode: ecoMode,
+          use_web_search: useWeb,
+          project_id: null,
+          images: imgsToSend,
+          video_meta: videoMetaToSend
+        }
+      });
+      const clean = stripThink(res.content || '');
+      activeMsg.pre.classList.remove('typing-hint');
+      renderRichProse(activeMsg.pre, clean);
+      if(appMode==='chat') scrollChatIfNearBottom(false);
+      if(res.meta){
+        const parts = [res.meta.fallback_used ? ('⚠ fallback -> ' + res.meta.actual_model) : res.meta.actual_model];
+        parts.push((res.meta.cost_tier || 'free') + '/' + (res.meta.privacy_tier || '?'));
+        if(res.meta.web_search_used) parts.push('🌐 Web (' + (res.meta.web_engines || []).join('+') + ')');
+        if(res.meta.web_warning) parts.push('⚠ ' + res.meta.web_warning);
+        if(res.meta.secrets_redacted) parts.push('🔒 ' + res.meta.secrets_redacted + ' secret(s)');
+        activeMsg.metaSpan.textContent = parts.join(' · ');
+        renderSourcesBar(activeMsg.sourcesBar, res.meta.sources || []);
+      }
+      view.history.push({role:'assistant',content:clean});
+      await saveReply(view,'assistant',clean,res.meta?.actual_model || effModel,!!res.meta?.fallback_used);
+      view.status='Réponse prête';
+      loadObsAndCosts().catch(()=>{});
+    }catch(err){
+      activeMsg.pre.classList.remove('typing-hint');
+      view.status=stoppedChat ? 'Réponse arrêtée' : 'Erreur Chat';
+      activeMsg.pre.textContent=stoppedChat ? (stripThink(chatBuf) || 'Réponse arrêtée.') : 'Erreur Nova Chat : '+String(err);
+    }finally{
+      activeMsg=null;
+      chatBuf='';
+      finishMode('chat',view.status);
+    }
+  } else {
+    const devMode=byId('dev-exec-mode').value || 'auto';
+    stopMissionReconnectPoll();
+    setSyncState(true, '◌ Nova travaille…');
+    activeJobId=null; activeMissionProject=project; earlyEvents=[]; pendingApprovalId=null; rollbackReady=false;
+    missionLines=[]; activeOrchSteps=[];
+    activeMissionUi = createMissionActivityBlock();
+    syncModes();
+    try{
+      // Miroir PC -> VPS (avec suppression des fichiers retirés du PC) avant de lancer Nova
+      const linked = getLinkedFolder(project);
+      if(linked?.path && linked.autoSync !== false){
+        try{
+          const sr = await invoke('import_local_folder', {
+            folderPath: linked.path,
+            projectId: project,
+            createIfMissing: false,
+            prune: true
+          });
+          if(sr?.deleted_count > 0){
+            byId('sb-mode').textContent = '📂 Synchro pré-mission : ' + sr.deleted_count + ' fichier(s) supprimé(s) sur VPS';
+          }
+        }catch(_){}
+      }
+      const reqPolicy = ecoMode ? 'eco' : (manualModelOverride ? 'manual' : 'auto');
+      const reqModel = manualModelOverride ? ('openai/' + manualModelOverride) : 'openai/nova-fast';
+      const res = await invoke('api_start_mission', {
+        req: {
+          objective: text,
+          model: reqModel,
+          project_id: project,
+          dev_history: recent,
+          mode: devMode,
+          max_cycles: 4,
+          eco_mode: ecoMode,
+          routing_policy: reqPolicy,
+          context_files: filesToSend,
+          images: imgsToSend,
+          video_meta: videoMetaToSend
+        }
+      });
+      activeJobId=res.job_id;
+      syncModes();
+      const queued=earlyEvents; earlyEvents=[];
+      for(const event of queued) receiveMission(event);
+      loadMissions().catch(()=>{});
+    }catch(err){
+      activeMissionUi?.stop('Bloqué', String(err));
+      activeMissionUi=null;
+      finishMode('dev','Démarrage impossible');
+    }
+  }
+}
+
+async function saveReply(view,role,content,modelUsed,fallbackUsed){
+  const tid=await view.saved;
+  if(!tid) return;
+  await invoke('api_add_thread_message',{threadId:tid,role,content,modelUsed,fallbackUsed}).then(loadThreads).catch(()=>{});
+}
+
+async function cancelJob(){
+  if(!views[appMode].busy) return;
+  if(appMode==='chat'){
+    if(activeMsg){ stoppedChat=true; await invoke('api_stop_chat'); }
+  }else if(activeJobId){
+    await invoke('api_cancel_mission',{jobId:activeJobId});
+    loadMissions().catch(()=>{});
+  }
+}
+async function rollbackJob(){
+  if(appMode!=='dev' || !rollbackReady || !activeJobId) return;
+  const jobId=activeJobId;
+  const r = await invoke('api_rollback_mission', {jobId});
+  if(jobId!==activeJobId) return;
+  if(appMode==='dev') appendMsg('git-rollback', JSON.stringify(r, null, 2));
+  rollbackReady=false; lastPreviewBundle=null; syncModes();
+  if(byId('tab-btn-preview').classList.contains('active')) loadPreview();
+  const linked = getLinkedFolder(curProj());
+  if(linked && linked.autoSync !== false){
+    syncActiveProjectToLocal(true, curProj()).catch(() => {});
+  }
+  Promise.all([loadMissions(), loadActivity(), loadTree(), loadObsAndCosts()]).catch(()=>{});
+}
+async function resolveApproval(ok){
+  if(!activeJobId || !pendingApprovalId) return;
+  await invoke('api_approve_mission', {jobId: activeJobId, approvalId: pendingApprovalId, approved: ok});
+  pendingApprovalId = null;
+  document.getElementById('approval-banner').classList.add('hidden');
+}
+async function checkUpdate(manual){
+  try{
+    const u = await invoke('check_signed_update');
+    if(u.available){
+      document.getElementById('update-text').textContent = 'Mise à jour signée Nova v' + u.version + ' disponible (' + (u.notes || 'nouveautés') + ')';
+      document.getElementById('update-banner').classList.remove('hidden');
+    } else if(manual){
+      appendMsg('updater', 'Nova est déjà à jour.');
+    }
+  }catch(e){ if(manual) appendMsg('updater', 'Vérification MAJ: ' + String(e)); }
+}
+let updateDownloadedBytes = 0;
+async function installUpdate(){
+  const btn = byId('btn-install-update');
+  const txt = byId('update-text');
+  updateDownloadedBytes = 0;
+  btn.disabled = true;
+  txt.textContent = 'Téléchargement et vérification signature Ed25519...';
+  try{
+    await invoke('install_signed_update');
+  }catch(e){
+    btn.disabled = false;
+    txt.textContent = 'Erreur mise à jour signée : ' + String(e);
+  }
+}
+
+const COMMANDS = [
+  {label:'Passer en mode 💬 Chat (Nova Chat + Web gratuit)', fn:() => setAppMode('chat')},
+  {label:'Passer en mode 🛠 Dev (Nova Lead multi-agents)', fn:() => setAppMode('dev')},
+  {label:'Ouvrir la Preview Web sandboxée', fn:() => { setAppMode('dev'); lastPreviewBundle=null; switchTab('preview'); }},
+  {label:'Agrandir / Réduire la Preview plein écran', fn:() => { setAppMode('dev'); togglePreviewFullscreen(); }},
+  {label:'Basculer Mode Éco (0 € strict)', fn:() => { ecoMode = !ecoMode; updateEcoUi(); }},
+  {label:'Éditer / Générer NOVA.md du projet', fn:() => openNovaMd()},
+  {label:'Committer les modifications Git', fn:() => openCommitModal()},
+  {label:'Exporter rapport d\'audit (.md)', fn:() => exportAuditMd()},
+  {label:'Diagnostic 1 clic (SSH / Services / Modèles / Web / Backups)', fn:() => runDiagnostic()},
+  {label:'Nouvelle discussion (Ctrl+N)', fn:() => newThread()},
+  {label:'Créer / Importer un projet ou lier un dossier PC', fn:() => openProjectModal()},
+  {label:'Afficher Repo Map', fn:() => loadRepoMap()},
+  {label:'Lancer Audit Sécurité + WASM', fn:() => runAudit()},
+  {label:'Rafraîchir modèles gratuits (0 €)', fn:() => loadModels(true)},
+  {label:'Vérifier les mises à jour signées', fn:() => checkUpdate(true)},
+];
+function openPalette(){
+  document.getElementById('palette-modal').classList.remove('hidden');
+  const inp = document.getElementById('palette-input'); inp.value = ''; renderPalette(); inp.focus();
+}
+function renderPalette(){
+  const q = document.getElementById('palette-input').value.toLowerCase();
+  const list = document.getElementById('palette-list'); list.replaceChildren();
+  for(const c of COMMANDS.filter(x => x.label.toLowerCase().includes(q))){
+    const row = el('div', 'side-row', c.label);
+    row.addEventListener('click', () => { document.getElementById('palette-modal').classList.add('hidden'); c.fn(); });
+    list.appendChild(row);
+  }
+}
+
+async function refreshAll(){
+  await loadProjects();
+  updateLocalFolderUi();
+  await Promise.all([loadModels(false), loadTree(), loadThreads(), loadMissions(), loadActivity(), loadPlugins(), loadObsAndCosts()]);
+}
+
+// Event bindings (0 inline event attributes)
+byId('parallel-open').addEventListener('click',()=>setAppMode(appMode==='chat'?'dev':'chat'));
+syncModes();
+document.getElementById('btn-app-mode-chat').addEventListener('click', () => setAppMode('chat'));
+document.getElementById('btn-app-mode-dev').addEventListener('click', () => setAppMode('dev'));
+document.getElementById('btn-web-toggle').addEventListener('click', () => {
+  webSearchPref = webSearchPref === 'auto' ? 'on' : (webSearchPref === 'on' ? 'off' : 'auto');
+  updateWebToggleUi();
+});
+document.getElementById('btn-model-auto').addEventListener('click', () => {
+  manualModelOverride = null;
+  updateAgentPillUi();
+  renderModelPopover();
+  document.getElementById('model-popover-stack').classList.add('hidden');
+});
+document.getElementById('btn-open-preview-side').addEventListener('click', () => { lastPreviewBundle=null; switchTab('preview'); });
+document.getElementById('preview-entry-select').addEventListener('change', e => loadPreview(e.target.value));
+document.getElementById('btn-prev-pc').addEventListener('click', () => {
+  document.getElementById('preview-frame').classList.remove('mobile');
+  document.getElementById('btn-prev-pc').classList.add('active-pill');
+  document.getElementById('btn-prev-mob').classList.remove('active-pill');
+});
+document.getElementById('btn-prev-mob').addEventListener('click', () => {
+  document.getElementById('preview-frame').classList.add('mobile');
+  document.getElementById('btn-prev-mob').classList.add('active-pill');
+  document.getElementById('btn-prev-pc').classList.remove('active-pill');
+});
+document.querySelector('.preview-stage').addEventListener('click', () => {
+  try{ byId('preview-frame').focus(); }catch(_){}
+});
+document.getElementById('btn-prev-refresh').addEventListener('click', () => {
+  const u = (byId('browser-url-in')?.value || '').trim();
+  if(/^https?:\/\//i.test(u)) navigateNovaBrowser(u, false);
+  else loadPreview(document.getElementById('preview-entry-select').value || undefined);
+});
+async function navigateNovaBrowser(rawInput, openNativeWindow){
+  let target = (rawInput || '').trim();
+  if(!target){ return loadPreview(); }
+  if(target.startsWith('nova://')){
+    const parts = target.slice(7).split('/');
+    const ent = parts.slice(1).join('/') || 'index.html';
+    await loadPreview(ent);
+    if(openNativeWindow && lastLocalPreviewUrl && invoke){
+      await invoke('open_nova_browser', { url: lastLocalPreviewUrl, title: 'Nova Browser — ' + curProj() + '/' + ent }).catch(()=>{});
+    }
+    return;
+  }
+  if(!/^https?:\/\//i.test(target)){
+    target = /^[a-z0-9.-]+\.[a-z]{2,}(\/|$)/i.test(target) ? ('https://' + target) : ('https://www.google.com/search?q=' + encodeURIComponent(target));
+  }
+  const urlIn = byId('browser-url-in');
+  if(urlIn) urlIn.value = target;
+  if(browserHistory[browserHistIdx] !== target){
+    browserHistory.splice(browserHistIdx + 1);
+    browserHistory.push(target);
+    browserHistIdx = browserHistory.length - 1;
+  }
+  // External sites (Google, GitHub, etc.) often block iframes via X-Frame-Options -> open in Nova's native WebView2 window!
+  const isLocal = /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?/i.test(target);
+  if((openNativeWindow || !isLocal) && invoke){
+    try{
+      await invoke('open_nova_browser', { url: target, title: 'Nova Browser — ' + target });
+      byId('preview-sec-note').textContent = '🌐 Ouvert dans la fenêtre Navigateur native Nova : ' + target;
+      return;
+    }catch(_){}
+  }
+  const fr = byId('preview-frame');
+  fr.removeAttribute('srcdoc');
+  fr.src = target;
+  byId('preview-sec-note').textContent = '🌐 Navigateur Intégré Nova · ' + target;
+}
+byId('btn-nav-go')?.addEventListener('click', () => navigateNovaBrowser(byId('browser-url-in')?.value, false));
+byId('browser-url-in')?.addEventListener('keydown', ev => { if(ev.key === 'Enter'){ ev.preventDefault(); navigateNovaBrowser(ev.target.value, false); } });
+byId('btn-nav-back')?.addEventListener('click', () => { if(browserHistIdx > 0){ browserHistIdx--; navigateNovaBrowser(browserHistory[browserHistIdx], false); } });
+byId('btn-nav-fwd')?.addEventListener('click', () => { if(browserHistIdx + 1 < browserHistory.length){ browserHistIdx++; navigateNovaBrowser(browserHistory[browserHistIdx], false); } });
+byId('btn-prev-novawin')?.addEventListener('click', async () => {
+  const u = (byId('browser-url-in')?.value || '').trim();
+  if(/^https?:\/\//i.test(u)) return navigateNovaBrowser(u, true);
+  if(!lastLocalPreviewUrl) await loadPreview(byId('preview-entry-select')?.value || undefined);
+  if(lastLocalPreviewUrl && invoke){
+    await invoke('open_nova_browser', { url: lastLocalPreviewUrl, title: 'Nova Browser — ' + curProj() }).catch(e => appendMsg('preview', 'Erreur fenêtre Nova : ' + String(e)));
+  }
+});
+byId('btn-prev-qa')?.addEventListener('click', () => { if(lastQaPayload) showQaOverlay(lastQaPayload); });
+byId('btn-close-qa-shot')?.addEventListener('click', () => byId('qa-shot-overlay')?.classList.add('hidden'));
+document.getElementById('btn-prev-fullscreen').addEventListener('click', () => togglePreviewFullscreen());
+document.getElementById('btn-prev-browser').addEventListener('click', openPreviewExternally);
+
+// Resizable Inspector drag splitter (persisted in localStorage)
+(() => {
+  const handle = byId('split-handle');
+  const insp = byId('inspector');
+  if(!handle || !insp) return;
+  try{
+    const savedW = parseInt(localStorage.getItem('nova_inspector_width') || '', 10);
+    if(savedW >= 320 && savedW <= 1100) insp.style.width = savedW + 'px';
+  }catch(_){}
+  let dragging = false, startX = 0, startW = 430;
+  handle.addEventListener('mousedown', e => {
+    if(e.button !== 0 || insp.classList.contains('hidden') || insp.classList.contains('preview-fullscreen')) return;
+    e.preventDefault();
+    dragging = true;
+    startX = e.clientX;
+    startW = insp.getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    const fr = byId('preview-frame');
+    if(fr) fr.style.pointerEvents = 'none';
+  });
+  window.addEventListener('mousemove', e => {
+    if(!dragging) return;
+    const maxW = Math.max(460, Math.floor(window.innerWidth * 0.72));
+    const nextW = Math.max(320, Math.min(maxW, Math.round(startW + (startX - e.clientX))));
+    insp.style.width = nextW + 'px';
+  });
+  window.addEventListener('mouseup', () => {
+    if(!dragging) return;
+    dragging = false;
+    handle.classList.remove('dragging');
+    const fr = byId('preview-frame');
+    if(fr) fr.style.pointerEvents = '';
+    const finalW = Math.round(insp.getBoundingClientRect().width);
+    try{ localStorage.setItem('nova_inspector_width', String(finalW)); }catch(_){}
+  });
+  handle.addEventListener('dblclick', () => {
+    insp.style.width = '430px';
+    try{ localStorage.setItem('nova_inspector_width', '430'); }catch(_){}
+  });
+})();
+
+document.getElementById('cfg-mode').addEventListener('change', toggleConnMode);
+document.getElementById('btn-connect').addEventListener('click', () => connectVps(false));
+document.getElementById('btn-attach-img').addEventListener('click', () => document.getElementById('img-upload-input').click());
+document.getElementById('img-upload-input').addEventListener('change', e => { addImageFiles(e.target.files); e.target.value = ''; });
+const compCard = document.querySelector('.composer-card');
+compCard.addEventListener('dragover', e => { e.preventDefault(); compCard.classList.add('drag-over'); });
+compCard.addEventListener('dragleave', () => compCard.classList.remove('drag-over'));
+compCard.addEventListener('drop', e => { e.preventDefault(); compCard.classList.remove('drag-over'); addImageFiles(e.dataTransfer?.files); });
+document.getElementById('prompt-in').addEventListener('paste', e => {
+  const items = Array.from(e.clipboardData?.items || []);
+  const imgFiles = items.filter(it => it.type && (it.type.startsWith('image/') || it.type.startsWith('video/'))).map(it => it.getAsFile()).filter(Boolean);
+  if(imgFiles.length){ e.preventDefault(); addImageFiles(imgFiles); }
+});
+document.getElementById('btn-close-setup').addEventListener('click', () => document.getElementById('setup-modal').classList.add('hidden'));
+document.getElementById('btn-toggle-sidebar').addEventListener('click', () => document.getElementById('sidebar').classList.toggle('hidden'));
+document.getElementById('btn-toggle-inspector').addEventListener('click', () => {
+  const insp = document.getElementById('inspector');
+  if(insp.classList.contains('preview-fullscreen')) togglePreviewFullscreen(false);
+  const willHide = !insp.classList.contains('hidden');
+  insp.classList.toggle('hidden', willHide);
+  byId('split-handle')?.classList.toggle('hidden', willHide);
+});
+document.getElementById('project-select').addEventListener('change', onProjectChanged);
+document.getElementById('btn-new-thread').addEventListener('click', newThread);
+document.getElementById('btn-open-project-modal').addEventListener('click', openProjectModal);
+document.getElementById('btn-proj-create').addEventListener('click', createProjectFromModal);
+document.getElementById('new-proj-name').addEventListener('input', updateCreatePreview);
+document.getElementById('chk-create-local').addEventListener('change', () => {
+  byId('create-parent-row')?.classList.toggle('hidden', !byId('chk-create-local').checked);
+  updateCreatePreview();
+});
+document.getElementById('btn-pick-parent-dir').addEventListener('click', pickParentDirForCreate);
+document.getElementById('new-proj-name').addEventListener('keydown', e => {
+  if(e.key === 'Enter'){ e.preventDefault(); createProjectFromModal(); }
+});
+document.getElementById('btn-pick-folder').addEventListener('click', pickLocalFolderAction);
+document.getElementById('btn-sync-vps-to-pc').addEventListener('click', () => syncActiveProjectToLocal(false));
+document.getElementById('btn-import-folder-to-vps').addEventListener('click', importSelectedFolderToVps);
+document.getElementById('btn-open-local-folder').addEventListener('click', openLinkedLocalFolder);
+document.getElementById('btn-open-folder-top').addEventListener('click', openLinkedLocalFolder);
+document.getElementById('btn-local-sync-top').addEventListener('click', () => syncActiveProjectToLocal(false));
+document.getElementById('chk-auto-sync').addEventListener('change', () => {
+  const linked = getLinkedFolder(curProj());
+  const folderPath = selectedLocalFolder?.path || linked?.path;
+  if(folderPath) saveLinkedFolder(curProj(), folderPath, byId('chk-auto-sync').checked);
+});
+document.getElementById('project-modal').addEventListener('click', ev => { if(ev.target === ev.currentTarget) ev.currentTarget.classList.add('hidden'); });
+document.getElementById('import-files-input').addEventListener('change', handleLocalImport);
+document.getElementById('btn-proj-close').addEventListener('click', () => document.getElementById('project-modal').classList.add('hidden'));
+document.getElementById('btn-open-novamd').addEventListener('click', openNovaMd);
+document.getElementById('btn-novamd-save').addEventListener('click', saveNovaMd);
+document.getElementById('btn-novamd-gen').addEventListener('click', generateNovaMd);
+document.getElementById('btn-novamd-close').addEventListener('click', () => document.getElementById('novamd-modal').classList.add('hidden'));
+document.getElementById('btn-open-commit').addEventListener('click', openCommitModal);
+document.getElementById('btn-commit-confirm').addEventListener('click', confirmCommit);
+document.getElementById('btn-commit-close').addEventListener('click', () => document.getElementById('commit-modal').classList.add('hidden'));
+document.getElementById('btn-export-audit').addEventListener('click', exportAuditMd);
+document.getElementById('btn-open-diag').addEventListener('click', runDiagnostic);
+document.getElementById('sb-diag-btn').addEventListener('click', runDiagnostic);
+document.getElementById('btn-usage-diag').addEventListener('click', () => { document.getElementById('model-popover-stack').classList.add('hidden'); runDiagnostic(); });
+document.getElementById('btn-diag-rerun').addEventListener('click', runDiagnostic);
+document.getElementById('btn-diag-close').addEventListener('click', () => document.getElementById('diag-modal').classList.add('hidden'));
+document.getElementById('btn-repo-map').addEventListener('click', loadRepoMap);
+document.getElementById('btn-audit').addEventListener('click', runAudit);
+document.getElementById('btn-palette').addEventListener('click', openPalette);
+document.getElementById('palette-input').addEventListener('input', renderPalette);
+document.getElementById('palette-modal').addEventListener('click', ev => { if(ev.target === ev.currentTarget) ev.currentTarget.classList.add('hidden'); });
+document.getElementById('btn-check-update').addEventListener('click', () => checkUpdate(true));
+document.getElementById('btn-install-update').addEventListener('click', installUpdate);
+document.getElementById('btn-dismiss-update').addEventListener('click', () => document.getElementById('update-banner').classList.add('hidden'));
+document.getElementById('btn-dismiss-catalog').addEventListener('click', () => document.getElementById('catalog-banner').classList.add('hidden'));
+document.getElementById('btn-approve-yes').addEventListener('click', () => resolveApproval(true));
+document.getElementById('btn-approve-no').addEventListener('click', () => resolveApproval(false));
+document.getElementById('btn-open-setup').addEventListener('click', () => document.getElementById('setup-modal').classList.remove('hidden'));
+document.getElementById('sb-conn').addEventListener('click', () => document.getElementById('setup-modal').classList.remove('hidden'));
+document.getElementById('sb-budget').addEventListener('click', () => { document.getElementById('model-popover-stack').classList.remove('hidden'); document.getElementById('usage-popover').classList.remove('hidden'); });
+document.getElementById('sb-backup').addEventListener('click', runDiagnostic);
+document.getElementById('btn-eco-toggle').addEventListener('click', () => { ecoMode = !ecoMode; updateEcoUi(); });
+document.getElementById('btn-model-picker').addEventListener('click', ev => { ev.stopPropagation(); document.getElementById('model-popover-stack').classList.toggle('hidden'); });
+document.getElementById('btn-toggle-usage-pop').addEventListener('click', ev => { ev.stopPropagation(); document.getElementById('usage-popover').classList.toggle('hidden'); });
+document.getElementById('btn-refresh-models').addEventListener('click', ev => { ev.stopPropagation(); loadModels(true); });
+document.getElementById('btn-attach-at').addEventListener('click', ev => { ev.stopPropagation(); openAtPopover(''); });
+document.getElementById('btn-reload-missions').addEventListener('click', loadMissions);
+document.getElementById('btn-clear-missions').addEventListener('click', () => armTwoClick('btn-clear-missions', 'Nettoyer', clearProjectMissions));
+document.getElementById('btn-clear-threads').addEventListener('click', () => armTwoClick('btn-clear-threads', 'Nettoyer', clearListedThreads));
+document.getElementById('btn-reload-tree').addEventListener('click', loadTree);
+document.getElementById('btn-search').addEventListener('click', runSearch);
+document.getElementById('rg-q').addEventListener('keydown', e => { if(e.key === 'Enter') runSearch(); });
+document.getElementById('btn-exec').addEventListener('click', runExec);
+document.getElementById('exec-in').addEventListener('keydown', e => { if(e.key === 'Enter') runExec(); });
+document.getElementById('rollback-btn').addEventListener('click', rollbackJob);
+document.getElementById('cancel-btn').addEventListener('click', cancelJob);
+document.getElementById('btn-send').addEventListener('click', sendPrompt);
+document.getElementById('prompt-in').addEventListener('input', e => {
+  updateContextChips();
+  const m = appMode === 'dev' ? e.target.value.match(/@([^\s]*)$/) : null;
+  if(m) openAtPopover(m[1]);
+  else document.getElementById('at-popover').classList.add('hidden');
+});
+document.getElementById('prompt-in').addEventListener('keydown', e => {
+  if(e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); sendPrompt(); }
+  if(e.key === 'Escape'){ document.getElementById('at-popover').classList.add('hidden'); document.getElementById('model-popover-stack').classList.add('hidden'); }
+});
+document.querySelectorAll('.tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.addEventListener('click', ev => {
+  const stack = document.getElementById('model-popover-stack');
+  if(!stack.classList.contains('hidden') && !stack.contains(ev.target) && !ev.target.closest('#btn-model-picker')) stack.classList.add('hidden');
+  const atp = document.getElementById('at-popover');
+  if(!atp.classList.contains('hidden') && !atp.contains(ev.target) && ev.target.id !== 'btn-attach-at') atp.classList.add('hidden');
+});
+
+window.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){
+    if(closeTopOverlayOrModal()) e.preventDefault();
+    return;
+  }
+  if(e.ctrlKey && e.key.toLowerCase() === 'k'){ e.preventDefault(); openPalette(); }
+  if(e.ctrlKey && e.key.toLowerCase() === 'n'){ e.preventDefault(); newThread(); }
+  if(e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'x'){ e.preventDefault(); cancelJob(); }
+});
+
+updateEcoUi();
+updateWebToggleUi();
+updateAgentPillUi();
+syncWelcomeScreen();
+
+if(listen){
+  listen('nova-tunnel-status', ev => {
+    const st = ev.payload || {};
+    const sb = document.getElementById('sb-conn');
+    const dot = document.getElementById('conn-dot');
+    if(st.state === 'connected'){
+      sb.textContent = '● ssh_tunnel connecté'; sb.style.color = 'var(--ok)'; dot.className = 'dot ok';
+    } else if(st.state === 'reconnecting' || st.state === 'connecting'){
+      sb.textContent = '↻ SSH ' + st.state + (st.reconnect_attempts ? (' #' + st.reconnect_attempts) : ''); sb.style.color = 'var(--warn)'; dot.className = 'dot warn';
+    } else if(st.state === 'error'){
+      sb.textContent = '✕ SSH: ' + String(st.last_error || '').slice(0, 60); sb.style.color = 'var(--err)'; dot.className = 'dot err';
+    }
+  });
+  listen('nova-chat-status', ev => {
+    if(activeMsg && !chatBuf && ev.payload){
+      activeMsg.pre.classList.add('typing-hint');
+      activeMsg.pre.textContent = String(ev.payload);
+    }
+  });
+  listen('nova-chat-delta', ev => { if(activeMsg){ chatBuf += ev.payload; scheduleFlush(); } });
+  listen('nova-chat-meta', ev => {
+    const m = ev.payload;
+    if(activeMsg && m){
+      const parts = [m.fallback_used ? ('⚠ fallback -> ' + m.actual_model) : m.actual_model, (m.cost_tier || 'free') + '/' + (m.privacy_tier || '?')];
+      if(m.web_search_used) parts.push('🌐 Web');
+      if(m.secrets_redacted) parts.push('🔒 ' + m.secrets_redacted + ' secret(s)');
+      activeMsg.metaSpan.textContent = parts.join(' · ');
+      if(m.sources) renderSourcesBar(activeMsg.sourcesBar, m.sources);
+    }
+  });
+  listen('nova-update-progress', ev => {
+    const p = ev.payload || {};
+    updateDownloadedBytes += Number(p.chunk || 0);
+    const total = Number(p.total || 0);
+    const kb = Math.round(updateDownloadedBytes / 1024);
+    const txt = byId('update-text');
+    if(txt){
+      txt.textContent = total > 0
+        ? ('Téléchargement MAJ signée : ' + Math.min(100, Math.round((updateDownloadedBytes / total) * 100)) + '% (' + kb + ' Ko)…')
+        : ('Téléchargement MAJ signée : ' + kb + ' Ko…');
+    }
+  });
+  listen('nova-mission-event', ev => receiveMission(ev.payload));
+  listen('nova-mission-disconnected', ev => receiveMission({...ev.payload,disconnected:true}));
+}
+
+function receiveMission(payload){
+    const view=views.dev;
+    if(!view.busy || !activeMissionUi) return;
+    if(!activeJobId){
+      if(earlyEvents.length<500) earlyEvents.push(payload);
+      return;
+    }
+    if(!payload.job_id || payload.job_id!==activeJobId) return;
+    if(payload.disconnected){
+      if(!payload.forceAbort && invoke){
+        startMissionReconnectPoll(activeJobId);
+        return;
+      }
+      stopMissionReconnectPoll();
+      setSyncState(false, '⚠ Flux interrompu');
+      activeMissionUi.stop('Suivi interrompu','Consulte Missions pour vérifier le statut sur le VPS.');
+      activeMissionUi=null; pendingApprovalId=null;
+      finishMode('dev','Suivi interrompu · voir Missions');
+      loadMissions().catch(()=>{});
+      return;
+    }
+    const e=payload.event;
+    if(e.type === 'approval_required' && e.pending_approval){
+      pendingApprovalId = e.pending_approval.approval_id;
+      document.getElementById('approval-text').textContent = '⚠ APPROBATION [' + e.pending_approval.tool + '] : ' + e.pending_approval.summary;
+      view.status='Approbation requise';
+      syncModes();
+      if(activeMissionUi){
+        activeMissionUi.verbSpan.textContent = 'En attente d\'approbation';
+        activeMissionUi.detailSpan.textContent = e.pending_approval.tool + ' · ' + e.pending_approval.summary;
+      }
+    }
+    if(e.type === 'approval_timeout' || e.type === 'approval_resolved'){
+      pendingApprovalId = null; document.getElementById('approval-banner').classList.add('hidden');
+    }
+    if(e.type === 'plan_steps' && Array.isArray(e.plan_steps) && activeMissionUi){
+      activeMissionUi.lastPlanSteps = e.plan_steps.map(s => ({...s}));
+      renderPlanCard(activeMissionUi.planCard, activeMissionUi.lastPlanSteps);
+      if(e.plan_focus){
+        activeMissionUi.verbSpan.textContent = 'Nova en cours';
+        activeMissionUi.detailSpan.textContent = e.plan_focus;
+      }
+      if(appMode==='dev') scrollChatIfNearBottom(false);
+    }
+    if(e.type === 'qa_screenshot' && e.qa_screenshot && activeMissionUi){
+      renderQaCard(activeMissionUi.qaCard, e.qa_screenshot);
+      if(appMode==='dev') scrollChatIfNearBottom(false);
+    }
+    if(e.type === 'orchestrator_step' && e.orchestrator_step && activeMissionUi){
+      const step = e.orchestrator_step;
+      const idx = activeOrchSteps.findIndex(x => x.agent === step.agent && x.role === step.role);
+      if(idx >= 0) activeOrchSteps[idx] = step;
+      else activeOrchSteps.push(step);
+      renderOrchBar(activeMissionUi.orchBar, activeOrchSteps);
+      if(step.status === 'running'){
+        const verbMap = {vision:'Analyse visuelle', manager:'Planification', planner:'Planification', coder:'Écriture du code', auditor:'Vérification sécurité', preview:'Préparation preview'};
+        activeMissionUi.verbSpan.textContent = verbMap[step.role] || step.agent;
+        activeMissionUi.detailSpan.textContent = step.summary || (step.agent + ' · ' + (step.model || ''));
+      }
+    }
+    if(activeMissionUi){
+      view.status=activeMissionUi.verbSpan.textContent;
+      syncModes();
+    }
+    if(e.type === 'preview_ready'){
+      document.getElementById('preview-dot').classList.remove('hidden');
+      if(activeMissionUi){
+        activeMissionUi.verbSpan.textContent = 'Preview prête';
+        activeMissionUi.detailSpan.textContent = e.preview_entry || 'index.html';
+      }
+      pendingPreview=e.preview_entry || 'index.html';
+      const prevSyncProj = activeMissionProject || curProj();
+      const prevLinked = getLinkedFolder(prevSyncProj);
+      if(prevLinked && prevLinked.autoSync !== false){
+        syncActiveProjectToLocal(true, prevSyncProj).catch(() => {});
+      }
+      if(appMode==='dev'){
+        switchTab('preview',pendingPreview);
+        pendingPreview=null;
+      }
+    }
+    if(activeMissionUi && e.type !== 'result'){
+      for(const l of ('[' + e.type + '] ' + (e.message || '')).split('\n')) missionLines.push(l);
+      if(missionLines.length > MAX_LINES) missionLines = ['... (tronqué aux ' + MAX_LINES + ' dernières lignes) ...'].concat(missionLines.slice(-MAX_LINES));
+      pushLiveFeedEvent(activeMissionUi.feedBox, e.type, e.message);
+      scheduleFlush();
+    }
+    if(['completed','failed','cancelled'].includes(e.status)){
+      stopMissionReconnectPoll();
+      setSyncState(false, '● Synchronisé');
+      pendingApprovalId=null;
+      const didModify = e.status==='completed' && e.actual_model!=='nova-preview' && e.cycles_used !== 0;
+      rollbackReady=didModify;
+      if(didModify){
+        const syncProj = activeMissionProject || curProj();
+        const linked = getLinkedFolder(syncProj);
+        if(linked && linked.autoSync !== false){
+          syncActiveProjectToLocal(true, syncProj).catch(() => {});
+        }
+      }
+      const done=e.status==='completed' ? 'Mission terminée' : e.status==='cancelled'?'Mission annulée':'Mission en échec';
+      if(activeMissionUi){
+        if(Array.isArray(e.plan_steps) && e.plan_steps.length){
+          activeMissionUi.lastPlanSteps = e.plan_steps.map(s => ({...s}));
+        }
+        if(Array.isArray(activeMissionUi.lastPlanSteps) && activeMissionUi.lastPlanSteps.length){
+          const _isPass = e.status === 'completed' && !/PARTIEL\s*\/\s*FAIL|Verdict Nova\s*:\s*PARTIEL|⚠.*FAIL/i.test(e.message || '');
+          let _seenFail = false;
+          activeMissionUi.lastPlanSteps = activeMissionUi.lastPlanSteps.map(s => {
+            const st = s.status || 'pending';
+            if(_isPass) return {...s, status: 'done'};
+            if(st === 'in_progress' || st === 'failed'){ _seenFail = true; return {...s, status: 'failed'}; }
+            return {...s, status: _seenFail ? 'pending' : st};
+          });
+          renderPlanCard(activeMissionUi.planCard, activeMissionUi.lastPlanSteps);
+        }
+        const doneVerb = e.status === 'completed' ? 'Terminé' : (e.status === 'cancelled' ? 'Annulé' : 'Erreur');
+        const detail = activeOrchSteps.length
+          ? (activeOrchSteps.map(s => s.agent).join(' → ') + (e.preview_entry ? (' · ' + e.preview_entry) : ''))
+          : (e.actual_model || '');
+        activeMissionUi.stop(doneVerb, detail);
+        if(e.message){
+          activeMissionUi.summaryWrap.classList.remove('hidden');
+          activeMissionUi.acts.classList.remove('hidden');
+          renderRichProse(activeMissionUi.summaryWrap, stripThink(e.message));
+          if(appMode==='dev') scrollChatIfNearBottom(true);
+        }
+        activeMissionUi.logPre.textContent=missionLines.join('\n');
+        activeMissionUi = null;
+      }
+      if(e.message && (e.type==='result' || e.type==='error')){
+        saveReply(view,'mission',e.message,e.actual_model || null,!!e.fallback_used);
+      }
+      finishMode('dev',done);
+      Promise.all([loadMissions(), loadActivity(), loadTree(), loadObsAndCosts()]).catch(() => {});
+    }
+}
+document.querySelectorAll('#domain-quick-bar .domain-chip').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const inp = byId('prompt-in');
+    if(!inp) return;
+    const tpl = btn.getAttribute('data-quick') || '';
+    inp.value = inp.value.trim() ? (tpl + inp.value) : tpl;
+    inp.focus();
+    inp.setSelectionRange(inp.value.length, inp.value.length);
+    updateContextChips();
+  });
+});
+if(invoke){
+  invoke('get_app_version').then(v => {
+    if(v){
+      document.title = 'Nova Desktop v' + v;
+      const b = document.getElementById('app-brand');
+      b.replaceChildren(el('span', 'brand-spark', '✦'), document.createTextNode(' Nova v' + v));
+      const sb = document.getElementById('setup-brand');
+      if(sb) sb.replaceChildren(el('span', 'brand-spark', '✦'), document.createTextNode(' Nova Desktop v' + v + ' — Connexion VPS'));
+    }
+  }).catch(() => {});
+  let savedMode = 'dev';
+  try{ savedMode = localStorage.getItem('nova_last_mode') || 'dev'; }catch(_){}
+  if(savedMode === 'chat') setAppMode('chat');
+  invoke('load_saved_connection').then(d => {
+    if(d.profile){
+      document.getElementById('cfg-mode').value = d.profile.mode || 'ssh_tunnel';
+      document.getElementById('cfg-url').value = d.profile.base_url || '';
+      document.getElementById('cfg-ssh-host').value = d.profile.ssh_host || '';
+      document.getElementById('cfg-ssh-user').value = d.profile.ssh_user || 'nova-tunnel';
+      document.getElementById('cfg-ssh-port').value = d.profile.ssh_port || 22;
+      toggleConnMode();
+    }
+    if(d.auto_connect_ready){
+      connectVps(true);
+    } else {
+      document.getElementById('setup-modal').classList.remove('hidden');
+    }
+  }).catch(() => {
+    document.getElementById('setup-modal').classList.remove('hidden');
+  });
+  checkUpdate(false);
+}
+</script>
+</body>
+</html>
