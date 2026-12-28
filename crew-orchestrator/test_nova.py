@@ -611,3 +611,12 @@ class NovaChat(unittest.IsolatedAsyncioTestCase):
         app_src = pathlib.Path(app.__file__).read_text(encoding="utf-8")
         self.assertIn("def _check_large_web_handoff", app_src)
 
+    def test_strip_large_data_uris_saves_tokens(self):
+        import universal_agent as ua
+        blob = "A" * 5000
+        sample = f'<video src="https://example.com/v.mp4" poster="data:image/jpeg;base64,{blob}"></video>'
+        out = ua._strip_large_data_uris(sample)
+        self.assertIn("https://example.com/v.mp4", out)
+        self.assertIn("data:image/jpeg;base64,[BASE64_OMITTED_5000_CHARS]", out)
+        self.assertLess(len(out), 200)
+

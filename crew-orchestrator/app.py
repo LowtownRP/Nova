@@ -3596,9 +3596,11 @@ def _mission_worker(
             safe_objective[:1200],
             re.IGNORECASE,
         ))
+        _large_web_handoff = False
         if lead_plan["kind"] in ("static_web", "multi_file_web") and mode in ("auto", "approve") and not _wants_fresh_web:
             _large_why = _check_large_web_handoff(lead_plan["kind"])
             if _large_why:
+                _large_web_handoff = True
                 _publish_event(
                     rds, job_id, "cycle",
                     f"Fichier volumineux détecté ({_large_why}) → bascule automatique sur l'agent universel (lecture ciblée & patch).",
@@ -4751,7 +4753,7 @@ def _mission_worker(
                 )
         if not used_fast_static_web:
             _u_skills = detect_domain_skills(safe_objective)
-            _is_high_craft = any(s in _u_skills for s in ("game_3d_wasm", "site_clone_redesign", "streaming_sre", "web_studio_aaa", "web_frontend", "backend_systems", "security_audit", "perf_optimization", "network_devops"))
+            _is_high_craft = _large_web_handoff or any(s in _u_skills for s in ("game_3d_wasm", "site_clone_redesign", "streaming_sre", "web_studio_aaa", "web_frontend", "backend_systems", "security_audit", "perf_optimization", "network_devops"))
             _min_tok = 280000 if _is_high_craft else 150000
             if not strict_tokens and max_tokens_budget < _min_tok:
                 max_tokens_budget = _min_tok

@@ -538,6 +538,22 @@ UNIVERSAL_TOOL_SCHEMAS.extend([
 ])
 
 READ_ONLY_TOOL_NAMES = {"list_files", "repo_map", "ast_outline", "read_file", "search_code", "find_files", "security_audit", "web_fetch", "web_search", "net_deep_audit", "net_inspect", "stream_probe_media", "stream_check_providers", "stream_diagnose_player", "browser_inspect", "browser_test_project", "git_status_diff", "ssh_list_targets", "list_custom_tools"}
+
+_LARGE_DATA_URI_RE = re.compile(
+    r"(data:(?:image|font|audio|video)/[a-z0-9.+-]+;base64,)[A-Za-z0-9+/=]{240,}",
+    re.IGNORECASE,
+)
+
+
+def _strip_large_data_uris(text: str) -> str:
+    """Compact giant inline base64 assets in LLM tool output so read_file/search_code never burn 20k+ tokens on pixels."""
+    if not text or ";base64," not in text:
+        return text
+    return _LARGE_DATA_URI_RE.sub(
+        lambda m: f"{m.group(1)}[BASE64_OMITTED_{len(m.group(0)) - len(m.group(1))}_CHARS]",
+        text,
+    )
+
 WRITE_TOOL_NAMES = {"write_file", "append_file", "patch_file", "multi_patch", "replace_lines", "write_module_batch", "clone_website", "create_custom_tool", "run_custom_tool"}
 
 
@@ -4973,7 +4989,7 @@ def run_universal_dev_agent(
                 messages.append({
                     "role": "tool",
                     "tool_call_id": t_id,
-                    "content": tool_result,
+                    "content": _strip_large_data_uris(tool_result),
                 })
             # If an entire turn did ZERO real calls and only hit duplicate-read/anti-loop breakers, fast-trip Garde de progression!
             if _blocked_only_hits > 0 and _real_tool_hits == 0 and edit_version == edit_before_turn:
