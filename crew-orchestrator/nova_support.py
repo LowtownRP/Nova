@@ -9,7 +9,7 @@ from collections import Counter
 
 LOG_GUIDE = "https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html"
 SECRET_GUIDE = "https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html"
-LOCAL_COMMANDS = {"/reseau", "/journaux", "/outils", "/securite", "/diagnostic", "/aide", "/details", "/droits"}
+LOCAL_COMMANDS = {"/reseau", "/journaux", "/outils", "/securite", "/diagnostic", "/aide", "/details", "/droits","/competences","/recette"}
 
 
 def fold(text):
@@ -45,7 +45,7 @@ def read_only_goal(text):
 
 
 def web_disabled(text):
-    return bool(re.search(r"\b(?:hors[ -]ligne|offline only|sans (?:aucun )?(?:internet|acces reseau|acces au web|recherche web|web)|"
+    return bool(re.search(r"\b(?:hors[ -]ligne|offline only|no (?:network|internet|web)|sans (?:aucun )?(?:internet|reseau|acces reseau|acces au web|recherche web|web)|"
                           r"n['’]ouvre (?:surtout )?pas (?:les liens|le lien|cette url)|ne (?:cherche|va) pas sur (?:le web|internet))\b", fold(text)))
 
 
@@ -115,18 +115,32 @@ def workspace_profile(files):
         checks.append("Rust · rustc")
     if "py" in exts or "pyproject.toml" in nameset:
         checks.append("Python · pytest" if any(n.startswith("test_") or n.endswith("_test.py") for n in names) else "Python · contrôle syntaxique")
-    if exts & {"ts","tsx"}:
+    if exts & {"ts","tsx","mts","cts"} or "tsconfig.json" in nameset:
         checks.append("TypeScript · tsc --noEmit" if "tsconfig.json" in nameset else "TypeScript · esbuild")
     if exts & {"js","mjs","cjs","jsx"} or "package.json" in nameset:
-        checks.append("JavaScript · node --test" if any(".test." in n for n in names) else "JavaScript · contrôle syntaxique")
+        checks.append("JavaScript · node --test" if any(re.search(r"\.(?:test|spec)\.[cm]?js$",n) for n in names) else "JavaScript · contrôle syntaxique")
     if "php" in exts:
         checks.append("PHP · php -l")
     if exts & {"html","htm"}:
         checks.append("HTML · vérifier les interactions dans Chromium")
     if "wasm" in exts:
         checks.append("WebAssembly · vérifier le chargement")
-    if exts & {"c","cpp","cc"}:
+    if exts & {"c","cpp","cc","cxx"}:
         checks.append("C/C++ · gcc ou g++")
+    if "sh" in exts:
+        checks.append("Shell · bash -n")
+    for match,label in (
+        ("pom.xml" in nameset,"Java · tests Maven"),
+        (bool(nameset & {"build.gradle","build.gradle.kts"}),"JVM ou Android · tests Gradle"),
+        (bool(exts & {"sln","csproj","fsproj"}),".NET · dotnet test"),
+        ("pubspec.yaml" in nameset,"Dart ou Flutter · analyse et tests"),
+        ("package.swift" in nameset,"Swift · swift test"),
+        ("gemfile" in nameset,"Ruby · tests du projet"),
+        ("mix.exs" in nameset,"Elixir · mix test"),
+        ("cmakelists.txt" in nameset,"CMake · compilation et CTest"),
+    ):
+        if match:
+            checks.append(label+" si l’environnement le permet")
     if "go.mod" in nameset:
         checks.append("Go · vérifier la disponibilité du compilateur")
     if "dockerfile" in nameset or nameset & {"compose.yml","compose.yaml","docker-compose.yml","docker-compose.yaml"}:
@@ -172,7 +186,32 @@ def compact_schemas(tools):
             else:
                 out[key] = trim(item)
         return out
-    return trim(tools)
+    # Repeated path/line conventions live once in the agent prompt. Never change validation.
+    core = {
+        "list_files":"Liste les fichiers. Ignore .git, target et node_modules.",
+        "repo_map":"Inventaire des fichiers et symboles.",
+        "ast_outline":"Symboles et lignes exactes du fichier via AST.",
+        "read_file":"Lit une plage numérotée. Cible les lignes utiles.",
+        "search_code":"Recherche de texte ou regex par ripgrep.",
+        "write_file":"Crée ou remplace tout le fichier. Texte complet, sans TODO.",
+        "append_file":"Ajoute du texte à la fin du fichier existant.",
+        "patch_file":"Remplace old_text exact, une seule fois par défaut.",
+        "replace_lines":"Remplace la plage. Contenu vide pour supprimer.",
+        "git_status_diff":"État Git et résumé des changements.",
+        "find_files":"Cherche des fichiers par motif glob.",
+    }
+    compact = trim(tools)
+    for tool in compact:
+        fn = tool.get("function",{})
+        name = fn.get("name")
+        if name not in core:
+            continue
+        fn["description"] = core[name]
+        props = fn.get("parameters",{}).get("properties",{})
+        for field in ("path","start_line","end_line","content","old_text","new_text","replace_all","query"):
+            if field in props and isinstance(props[field],dict):
+                props[field].pop("description",None)
+    return compact
 
 
 def normalize_calls(raw, turn):
@@ -310,6 +349,8 @@ HELP = """**Commandes locales de Nova**
 - /securite relève les points de prévention à vérifier dans Dev.
 - /diagnostic résume les résultats et le coût des dernières missions de ce projet dans Dev.
 - /details affiche le dernier rapport technique disponible du projet dans Dev.
+- /competences montre les contrôles déjà réussis dans ce projet avec Nova.
+- /recette suivi de ton objectif propose des tests et des guides officiels, sans les lancer.
 
 Ces diagnostics sont en lecture seule, sans appel de modèle. N’envoie jamais de secret dans une conversation.
 

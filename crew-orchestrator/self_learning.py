@@ -220,24 +220,35 @@ def recall_lessons_block(
     _is_sec_obj = bool(re.search(r"\b(?:s[ée]curit[ée]|security|owasp|pentest|vuln|cwe|xss|sqli|ssrf|csrf|jwt|auth|r[ée]seau|network|tls|ssl|vps|ssh|docker|firewall|ufw|fail2ban|hardening|durcissement|api|login)\b", objective or "", re.I))
 
     sources = [(2.5, proj_items), (1.0, glob_items)]
-    if sec_items:
-        sources.append((2.2 if _is_sec_obj else 0.9, sec_items))
+    if sec_items and _is_sec_obj:
+        sources.append((2.2, sec_items))
     for src_boost, arr in sources:
         for it in arr:
+            if not isinstance(it,dict) or it.get("symptom")=="Validated 3D architecture":
+                continue
+            if it.get("project") not in (None,"","global",project_id):
+                continue
+            if not _is_sec_obj and str(it.get("domain","")).startswith("security"):
+                continue
             fp = str(it.get("fp") or "")
             if not fp or fp in seen:
                 continue
             seen.add(fp)
-            it_toks = _tokenize(f"{it.get('domain', '')} {it.get('symptom', '')} {it.get('rule', '')}")
-            overlap = len(obj_toks & it_toks)
-            score = src_boost + overlap * 2.0 + min(3.0, int(it.get("hits", 1)) * 0.4)
-            if overlap > 0 or src_boost > 1.5:
+            it_toks = _tokenize(f"{str(it.get('domain', '')).replace('_',' ')} {it.get('symptom', '')} {it.get('rule', '')}")
+            match = (obj_toks & it_toks) - {"test","tests","code","projet","crée","vérifie","site","corrige","fichiers","sans","toutes","faire","script","outil"}
+            overlap = len(match)
+            try:
+                hits = max(0,int(it.get("hits",1)))
+            except (TypeError,ValueError,OverflowError):
+                hits = 0
+            score = src_boost + overlap * 2.0 + min(3.0, hits * 0.4)
+            if overlap > 0:
                 merged.append((score, it))
 
     if not merged:
         return ""
     merged.sort(key=lambda pair: pair[0], reverse=True)
-    lines = ["\n=== LEÇONS APPRISES (AUTO-MÉMOIRE NOVA — NE JAMAIS RÉPÉTER CES ERREURS) ==="]
+    lines = ["\nAUTO-MÉMOIRE NOVA · indices à confirmer, la demande actuelle prime"]
     used = len(lines[0])
     count = 0
     for _, it in merged:
@@ -245,7 +256,7 @@ def recall_lessons_block(
             break
         line = f"- [{it.get('domain', 'gen')}] {it.get('rule', '')}"
         if used + len(line) + 1 > max_chars:
-            break
+            continue
         lines.append(line)
         used += len(line) + 1
         count += 1
@@ -317,20 +328,11 @@ def auto_learn_from_mission(
     blob = str(result_text or "")
     for pat, dom, sym, fix in _AUTO_PATTERNS:
         if pat.search(blob):
-            res = record_lesson(rds, project_id, dom, sym, fix, is_global=True)
+            res = record_lesson(rds, project_id, dom, sym, fix, is_global=False)
             if res.get("saved"):
                 learned.append(res["lesson"])
-    # Reinforce winning architecture on PASS for 3D/security projects
-    if str(final_verdict or "").upper() == "PASS" and files_touched:
-        low_obj = (objective or "").lower()
-        if any(k in low_obj for k in ("3d", "circuit", "voiture", "ferme", "webgl", "three")) and any(f.endswith("index.html") for f in files_touched):
-            res = record_lesson(
-                rds, project_id, "3d_webgl", "Validated 3D architecture",
-                "Architecture 3D validée PASS : noyau Rust cdylib + `window.NOVA3D` v3.0 auto-inliné (0 fallback manuel) + vérification `Number.isFinite` + Chromium Auto-QA.",
-                is_global=False,
-            )
-            if res.get("created"):
-                learned.append(res["lesson"])
+    # A project name and a passing verdict are not evidence of its architecture.
+    # Measured successes are recorded separately by the orchestrator.
     # v8.0: Auto-reinforce any CWE security lessons encountered & resolved in the mission
     for cwe_m in sorted(set(re.findall(r"\bCWE-\d{1,4}\b", blob)))[:6]:
         for fcwe, fcat, fatk, fdef in _FOUNDATIONAL_SECURITY_LESSONS:

@@ -22,7 +22,7 @@ COPY --from=node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b896
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates ffmpeg chromium fonts-dejavu-core fonts-liberation libgl1 libegl1 libgles2 libatomic1 && rm -rf /var/lib/apt/lists/* \
  && curl -fsSL -o /usr/local/bin/lightpanda https://github.com/lightpanda-io/browser/releases/download/1.0.10/lightpanda-x86_64-linux \
  && chmod +x /usr/local/bin/lightpanda
-COPY app.py web_quality.py autonomous_loop.py ast_intel.py domain_skills.py universal_agent.py universal_preview.py vision_engine.py browser_qa.py site_cloner.py self_learning.py cyber_shield.py streaming_sre.py nova_support.py nova_delivery.py ./
+COPY app.py web_quality.py autonomous_loop.py ast_intel.py domain_skills.py universal_agent.py universal_preview.py vision_engine.py browser_qa.py site_cloner.py self_learning.py cyber_shield.py streaming_sre.py nova_support.py nova_delivery.py nova_context.py nova_quality.py ./
 
 RUN groupadd -g ${CREW_GID} crew && \
     useradd -m -u ${CREW_UID} -g ${CREW_GID} crew && \

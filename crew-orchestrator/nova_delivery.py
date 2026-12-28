@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 from nova_support import fold
+import nova_quality as quality
 
 
 SHOP = re.compile(r"\b(?:e[ -]?commerce|site (?:de |de e-)?commerce|boutique(?: en ligne)?|site marchand|magasin en ligne|online store|webshop|site de vente|site pour vendre)\b")
@@ -55,6 +56,10 @@ def brief(text, files, kind, mode, history=()):
     if mode=="plan" or kind=="plan_only":
         return Brief("Lecture seule. Distingue faits observés, hypothèses et propositions. Aucune écriture ni exécution modifiante.",
                      "Je vais examiner l’existant en lecture seule et te proposer les prochaines étapes.")
+    if quality.FAIR.search(s):
+        return Brief("Équité et règles du jeu côté serveur uniquement. Préserve les contraintes du projet, aucune surveillance du poste. "
+                     "Utilise des événements de jeu fictifs et mesure les faux positifs avant toute conclusion.",
+                     "Je vais vérifier les règles du jeu sur des cas simulés, y compris les retards réseau et les reconnexions.")
     if re.search(r"\b(?:audit|securite|cyber\w*|intrusion|durcissement|hacking|pentest|malveillant\w*)\b",s):
         return Brief("Défense uniquement. Vérifie les contrôles attendus à l’aide de tests locaux sur données fictives et de journaux anonymisés. N’introduis pas de faille. Distingue anomalies et preuves.",
                      "Je vais vérifier les protections attendues et distinguer les constats des points à confirmer.")

@@ -6,6 +6,217 @@ from contextlib import asynccontextmanager
 import app
 import nova_support as ns
 import universal_agent as ua
+import nova_context as nc
+import self_learning as lessons
+import nova_quality as nq
+from types import SimpleNamespace
+
+
+class NovaQualityTests(unittest.TestCase):
+    def setUp(self):
+        self.ctx=SimpleNamespace(files_touched=["src/main.py"])
+
+    def test_defensive(self):
+        goal="Crée un anti-triche pour mon jeu avec tests complets"
+        self.assertIn("faux positifs",nq.plan(goal,[]))
+        self.assertIn("serveur",nq.instruction(goal,[]))
+        self.assertNotIn(app._nova_lead_classify(goal,"auto",["index.html"])["kind"],{"static_web","multi_file_web"})
+        self.assertFalse(nq.requires_suite("Corrige le jeu sans tests"))
+
+    def test_readonly(self):
+        with patch.object(app,"_call_rust_raw",return_value=(200,{"ok":True,"output":"projects/p/Cargo.toml"})) as api:
+            result=app._local_diagnostic("/recette jeu mobile","p","x",MagicMock())
+            self.assertIn("aucun test lancé",result)
+            self.assertIn("rust-lang.org",result)
+            self.assertIn("sauvegarde",result)
+            self.assertEqual(api.call_count,1)
+            self.assertEqual(api.call_args.args[0],"/tools/fs/list")
+
+    def test_evidence(self):
+        goal="Tests complets"
+        nq.observe(self.ctx,"python3",["-m","py_compile","x.py"],"",0,"")
+        self.assertTrue(nq.gap(self.ctx,goal))
+        nq.observe(self.ctx,"pytest",["-q"],"",0,"3 passed in 1.0s")
+        self.assertFalse(nq.gap(self.ctx,goal))
+        nq.invalidate(self.ctx)
+        self.assertTrue(nq.gap(self.ctx,goal))
+        self.assertFalse(self.ctx.nova_checks)
+        nq.observe(self.ctx,"python3",["-m","unittest"],"",0,"Ran 0 tests in 0.000s\nOK")
+        self.assertTrue(nq.gap(self.ctx,goal))
+        self.assertNotIn("unittest",self.ctx.nova_checks)
+
+    def test_rust(self):
+        nq.observe(self.ctx,"cargo",["test","--offline"],"pkg",0,"test result: ok. 3 passed\n\ntest result: ok. 0 passed")
+        self.assertIn("3 réussi",nq.report(self.ctx))
+        nq.observe(self.ctx,"cargo",["test"],"other",101,"error")
+        self.assertTrue(nq.gap(self.ctx,"jeu"))
+
+    def test_node_real(self):
+        import subprocess,tempfile,pathlib
+        files=["index.html","a.test.js","b.spec.cjs"]
+        command=ua._checks_for_package("p",["index.html"],files,None,"","")[0]
+        self.assertEqual(command[1],["--test",*files[1:]])
+        with tempfile.TemporaryDirectory() as folder:
+            for value in ("false","true"):
+                for name in files[1:]:
+                    flag=value if name.startswith("b") else "true"
+                    pathlib.Path(folder,name).write_text("require('node:test')('case',()=>require('node:assert').ok("+flag+"));")
+                proc=subprocess.run(["node",*command[1]],cwd=folder,text=True,stdout=subprocess.PIPE,timeout=10)
+                self.assertEqual(proc.returncode==0,value=="true")
+                nq.observe(self.ctx,"node",command[1],"",proc.returncode,proc.stdout)
+                self.assertEqual(bool(nq.gap(self.ctx,"tests complets")),value=="false")
+            self.assertIn("2 réussi",nq.report(self.ctx))
+
+    def test_limit(self):
+        ua._detect_verification_commands("p",[f"a{i}.mjs" for i in range(12)],lambda *a:(200,{"ok":True}),proof=self.ctx)
+        self.assertIn("huit",nq.gap(self.ctx,""))
+
+    def test_guide_privacy(self):
+        with patch.object(nq,"_read",return_value="test") as fetch:
+            self.assertFalse(nq.consult(self.ctx,"documentation pytest sans internet"))
+            self.assertFalse(nq.consult(self.ctx,"documentation pytest",private=True))
+            self.assertFalse(nq.consult(self.ctx,"docs https://exemple.invalid"))
+            fetch.assert_not_called()
+            self.assertIn("test",nq.consult(self.ctx,"privé",error="ModuleNotFoundError: private",program="pytest"))
+            self.assertFalse(nq.consult(self.ctx,"docs pytest"))
+            fetch.assert_called_once_with("https://docs.pytest.org/en/stable/how-to/usage.html")
+
+    def test_guide_parse(self):
+        parser=nq._PublicText()
+        parser.feed("<script>private test</script><nav><p>ignored test link</p></nav><p>Run a test now.</p>")
+        self.assertEqual(parser.lines,["Run a test now."])
+        self.assertEqual(nq._read("http://127.0.0.1/"),"")
+
+
+class NovaContextTests(unittest.TestCase):
+    def test_inventory(self):
+        names = nc.inventory("projects/p/vendor/n.js\nprojects/p/.git/config\nprojects/p/src/a.py\nprojects/p/src/a.py\nprojects/p/pyproject.toml")
+        self.assertEqual(names,["projects/p/pyproject.toml","projects/p/src/a.py"])
+        self.assertIn("Swift",ns.project_report(["Package.swift"]))
+        self.assertIn("Gradle",ns.project_report(["app/build.gradle.kts"]))
+        self.assertIn(".NET",ns.project_report(["test.csproj"]))
+
+    def test_nested_projects(self):
+        paths = ["ui/package.json","ui/tsconfig.json","ui/src/data.ts","api/pyproject.toml","api/test_main.py","api/main.py",
+                 "engine/Cargo.toml","engine/src/lib.rs","lib2/app.py"]
+        def fake(ep,data,*args):
+            if ep.endswith("list"):
+                return 200,{"ok":True,"output":"\n".join("projects/p/"+s for s in paths)}
+            self.assertEqual(data["path"],"projects/p/api/main.py")
+            return 404,{}
+        checks=ua._detect_verification_commands("p",["projects/p/ui/src/data.ts","api/main.py","engine/src/lib.rs"],fake)
+        pairs = [(p,c) for p,args,c,_ in checks]
+        self.assertEqual(pairs,[("tsc","ui"),("python3","api"),("cargo","engine"),("pytest","api")])
+        self.assertEqual(checks[1][1][-1],"main.py")
+        self.assertIn("--offline",checks[2][1])
+        self.assertEqual(nc.project_roots(["../private/main.py","./bad.py"],paths),{})
+
+    def test_history_budget(self):
+        intro = [{"role":"system","content":"S"},{"role":"user","content":"Do not change public API"}]
+        convo = list(intro)
+        for i in ("1","2"):
+            convo.extend([{"role":"assistant","tool_calls":[{"id":i,"function":{"name":"read_file","arguments":"{}"}}]},
+                          {"role":"tool","tool_call_id":i,"content":"big data "*1400}])
+        convo.append({"role":"user","content":"last constraint"})
+        final,n=nc.fit_request(convo,[],2200,ua._request_tokens)
+        self.assertLess(n,1600)
+        self.assertEqual(final[:2],intro)
+        self.assertEqual(final[-1],convo[-1])
+        self.assertEqual(final[-2]["tool_call_id"],final[-3]["tool_calls"][0]["id"])
+        self.assertGreater(len(convo[-2]["content"]),1200)
+        self.assertIs(nc.fit_request(convo,[],20000,ua._request_tokens)[0],convo)
+
+    def test_history_evidence(self):
+        body = "data "*900
+        rows = [{"role":"tool","content":body},{"role":"tool","content":body}]
+        trimmed=nc.lean_history(rows,50000,"")
+        self.assertIn("Même résultat",trimmed[0]["content"])
+        self.assertIn("data",trimmed[1]["content"])
+        mem=nc.dev_memory("h"*2600+"fin", "continuity","remember","link","pytest")
+        self.assertLessEqual(len(mem),1600)
+        for part in ("fin","continuity","remember","link","pytest"):
+            self.assertIn(part,mem)
+
+    def test_usage(self):
+        self.assertEqual(nc.usage_counts({"prompt_tokens":"25","completion_tokens":"8","cached_tokens":400},10,lambda:12),(25,8,25))
+        self.assertEqual(nc.usage_counts({"prompt_tokens_details":"bad","completion_tokens":"NaN"},34,lambda:12),(34,12,0))
+        self.assertEqual(nc.usage_counts(None,60,lambda:8),(60,8,0))
+
+    def test_crew_usage(self):
+        from types import SimpleNamespace
+        with patch.object(app,"Agent"),patch.object(app,"Task"),patch.object(app,"Crew") as crew:
+            crew.return_value.kickoff.return_value=SimpleNamespace(token_usage=SimpleNamespace(prompt_tokens=101,completion_tokens=17,cached_prompt_tokens=53))
+            counts={}
+            app._safe_crew_kickoff({"llm":None},"goal","done",None,True,usage_out=counts)
+            self.assertEqual(counts,{"prompt_tokens":101,"completion_tokens":17,"cached_prompt_tokens":53})
+
+    def test_observed_only(self):
+        ctx=MagicMock()
+        nc.note(ctx,"python3",["-m","pytest","-q"],0)
+        self.assertEqual(ctx.nova_checks,{"pytest"})
+        nc.note(ctx,"pytest",["-q"],1)
+        self.assertEqual(ctx.nova_checks,set())
+        self.assertEqual(nc.observed_check("pytest",["--collect-only"]),"")
+        self.assertEqual(nc.observed_check("cargo",["test","--no-run"]),"")
+        self.assertEqual(nc.observed_check("node",["--test"]),"node_test")
+        r=MagicMock()
+        self.assertFalse(nc.remember(r,"p","id","FAIL",["app.py"],{"pytest"},False,{}))
+        self.assertFalse(nc.remember(r,"p","id","PASS",[],{"pytest"},False,{}))
+        r.pipeline.assert_not_called()
+        self.assertEqual(nc.remember(r,"p","id","PASS",["app.py"],{"pytest","unknown"},False,{}),["pytest"])
+        self.assertNotIn("app.py",str(r.mock_calls))
+        r.zrevrange.return_value=["id|pytest","x|unknown","id|cargo_test"]
+        tips=nc.relevant_checks(r,"p",["backend/main.py"],"corrige le service")
+        self.assertIn("pytest",tips)
+        self.assertNotIn("cargo",tips)
+        self.assertIn("pytest",app._local_diagnostic("/compétences","p","job",r))
+
+    def test_recall_relevance(self):
+        store={}
+        r=MagicMock()
+        r.get.side_effect=store.get
+        r.set.side_effect=store.__setitem__
+        lessons.record_lesson(r,"p","rust","cargo E0583","Corriger le module manquant")
+        lessons.record_lesson(r,"other","finance","paiement","Ne jamais reproduire une facture")
+        self.assertEqual(lessons.recall_lessons_block(r,"p","paiement facture"),"")
+        self.assertIn("module",lessons.recall_lessons_block(r,"p","Corrige cargo E0583"))
+        self.assertEqual(lessons.auto_learn_from_mission(r,"p","Projet 3D","Terminé","PASS",["index.html"]),[])
+
+    def test_core_contracts(self):
+        def contract(x):
+            if isinstance(x,list):
+                return [contract(v) for v in x]
+            if isinstance(x,dict):
+                return {k:contract(v) for k,v in x.items() if not (k=="description" and isinstance(v,str))}
+            return x
+        before=ua.UNIVERSAL_TOOL_SCHEMAS
+        after=ns.compact_schemas(before)
+        self.assertEqual(contract(before),contract(after))
+        self.assertLess(ua._request_tokens([],after),ua._request_tokens([],before))
+
+
+class ContextAsyncTests(unittest.IsolatedAsyncioTestCase):
+    async def test_parallel_web(self):
+        class Fake:
+            def __init__(self):
+                self.ready=asyncio.Event()
+                self.calls=0
+            async def post(self,url,headers,json):
+                self.calls+=1
+                if self.calls==3:
+                    self.ready.set()
+                await asyncio.wait_for(self.ready.wait(),1)
+                out=MagicMock(status_code=200)
+                if json.get("url")=="https://b.test":
+                    raise TimeoutError()
+                out.json.return_value={"ok":True,"output":"Example","data":{"results":[{"url":"https://a.test"},None,{"url":"https://c.test"}]}}
+                return out
+        client=Fake()
+        result=await nc.gather_web(client,"","",["https://a.test","https://a.test","https://b.test"],"compare")
+        self.assertEqual(client.calls,3)
+        self.assertEqual([x["url"] for x in result["sources"]],["https://a.test","https://c.test"])
+        self.assertTrue(result["web_warning"])
+        self.assertTrue(result["web_search_used"])
 
 
 class NovaLocal(unittest.TestCase):
@@ -383,3 +594,13 @@ class NovaChat(unittest.IsolatedAsyncioTestCase):
         c=FakeClient([[delta("ok"),"data:[DONE]"]])
         await self.chat(c,"a"*12500+"dernière consigne")
         self.assertTrue(c.calls[0]["messages"][-1]["content"].endswith("dernière consigne"))
+
+    def test_public_text_unbalanced_nav_and_go_french_guard(self):
+        import nova_quality as quality
+        p = quality._PublicText()
+        p.feed("<nav><ul><li>Menu<nav>unclosed<main><p>Testing your Go code with go test catches regressions early.</p></main>")
+        self.assertEqual(len(p.lines), 1)
+        self.assertIn("go test", p.lines[0])
+        self.assertNotIn("Go", quality.references("Serveur Linux 16 Go RAM"))
+        self.assertIn("Go", quality.references("Corriger le module go.mod et lancer go test"))
+

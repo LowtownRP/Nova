@@ -1,6 +1,9 @@
 import asyncio
 import nova_support as support
+import nova_quality as quality
+from dataclasses import replace as replace_brief
 import nova_delivery as delivery
+import nova_context as context_engine
 import json
 import multiprocessing
 import os
@@ -739,6 +742,7 @@ def _safe_crew_kickoff(
     expected_output: str,
     step_callback: Any,
     eco_mode: bool,
+    usage_out: dict | None = None,
 ) -> str:
     """Runs CrewAI kickoff with automatic failover if a model returns raw tool_calls list to TaskOutput.raw."""
     fallbacks = ["openai/coder-free", "openai/openrouter-free", "openai/fast-local"] if eco_mode else ["openai/nova-coder", "openai/coder-free"]
@@ -750,7 +754,14 @@ def _safe_crew_kickoff(
         ag = Agent(**kw)
         tk = Task(description=task_desc, expected_output=expected_output, agent=ag)
         try:
-            return str(Crew(agents=[ag], tasks=[tk], process=Process.sequential, step_callback=step_callback, verbose=True).kickoff())
+            crew = Crew(agents=[ag], tasks=[tk], process=Process.sequential, step_callback=step_callback, verbose=False)
+            output = crew.kickoff()
+            if usage_out is not None:
+                counters = getattr(output,"token_usage",None) or getattr(crew,"usage_metrics",None)
+                for field in ("prompt_tokens","completion_tokens","cached_prompt_tokens"):
+                    raw = counters.get(field) if isinstance(counters,dict) else getattr(counters,field,None)
+                    usage_out[field] = support.safe_count(raw)
+            return str(output)
         except Exception as exc:
             msg = str(exc)
             last_err = exc
@@ -873,6 +884,7 @@ def _publish_event(
                 "orchestrator_steps",
                 "latency_ms",
                 "tokens_estimated",
+                "usage_source",
                 "max_tokens_budget",
                 "tokens_in",
                 "tokens_out",
@@ -1737,6 +1749,9 @@ def _nova_lead_classify(objective: str, mode: str, existing_files: list[str] | N
         re.search(r"\b(?:recherche\s+sur\s+(?:internet|le\s+web)|web_search|browser_inspect|browser_test_project|net_inspect|audit(?:er)?\s+(?:un|le|ce)\s+site)\b", objective or "", re.I)
     )
     is_backend = True if (needs_live_tools or (has_rust_wasm_proj and mentions_wasm_crate)) else (False if (explicit_single_html or explicit_multifile_web) else bool(BACKEND_TASK_RE.search(sanitized)))
+    if (quality.FAIR.search(support.fold(objective)) or quality.requires_suite(objective)) and not (frontend_only_visual or explicit_single_html):
+        is_backend = True
+        explicit_multifile_web = False
     has_non_web_code = any(f.endswith((".py", ".rs", ".php", ".go", ".ts", ".tsx", ".jsx", ".vue")) for f in existing_lower)
     is_web = explicit_single_html or explicit_multifile_web or (not is_backend and (bool(WEB_PREVIEW_RE.search(objective)) or has_existing_html or (has_images and not has_non_web_code)))
     is_single_web = explicit_single_html or (bool(SINGLE_FILE_WEB_RE.search(objective)) and not is_backend and not explicit_multifile_web)
@@ -2802,6 +2817,8 @@ def _local_diagnostic(text, project=None, job_id="", rds=None):
         return support.dependencies_report([("Orchestrateur",lambda:True),("File des missions",ping),("Service d’outils",tools)])
     if not project or rds is None:
         return "Ouvre le projet dans Dev et utilise " + command + " pour obtenir ses résultats.\n\n" + support.HELP
+    if command=="/competences":
+        return context_engine.check_report(rds,project)
     if command in {"/diagnostic","/details"}:
         jobs = []
         for jid in rds.lrange("missions:index",0,99):
@@ -2831,6 +2848,8 @@ def _local_diagnostic(text, project=None, job_id="", rds=None):
         return "Inventaire indisponible. Vérifie le projet sélectionné et relance /reseau."
     prefix = f"projects/{project}/"
     names = [s[len(prefix):] for s in inventory.get("output","").splitlines() if s.startswith(prefix)]
+    if command=="/recette":
+        return quality.plan(text,names,bool((inventory.get("meta") or {}).get("truncated")))
     return support.project_report(names,command=="/securite",bool((inventory.get("meta") or {}).get("truncated")))
 
 
@@ -2978,8 +2997,9 @@ def _mission_worker(
             )
 
         sc_pre_ls, d_pre_ls = _call_rust_raw("/tools/fs/list", {"path": f"projects/{project_id}", "max_depth": 4}, timeout=8.0)
-        pre_existing_ls_txt = (d_pre_ls.get("output") or "")[:1600] if sc_pre_ls == 200 else ""
-        pre_existing_files = [ln.strip() for ln in pre_existing_ls_txt.splitlines() if ln.strip() and not ln.strip().lower().endswith("nova-preview.html")]
+        listing = (d_pre_ls.get("output") or "") if sc_pre_ls==200 else ""
+        pre_existing_files = context_engine.inventory(listing)
+        pre_existing_ls_txt = "\n".join(pre_existing_files)[:1600]
         eff_images_in = list(images or [])
         eff_video_meta: dict[str, Any] | None = dict(video_meta) if isinstance(video_meta, dict) and video_meta else None
         if videos:
@@ -3187,6 +3207,8 @@ def _mission_worker(
             redact_secrets=redact_active,
         )
         safe_objective = ctx.sanitize_for_llm(objective)
+        ctx.nova_offline = sensitive_proj or support.web_disabled(objective) or mode=="plan"
+        ctx.nova_goal = safe_objective
         safe_recalled = ctx.sanitize_for_llm(recalled)
         nova_md_txt, n_md = _load_project_nova_md(project_id, redact_active)
         ctx.secrets_redacted_count += n_md
@@ -3270,6 +3292,11 @@ def _mission_worker(
                                 [] if explicit_new_project else _recent_dev)
         _set_plan("analyze", (), _brief.intro)
         _publish_event(rds,job_id,"Nova",_brief.intro,"running")
+        if mode!="plan":
+            extra = quality.instruction(safe_objective,pre_existing_files)
+            extra += quality.consult(ctx,safe_objective,pre_existing_files)
+            if extra:
+                _brief = replace_brief(_brief,prompt=_brief.prompt+"\n"+extra)
         vision_block = ""
         norm_imgs = _normalize_reference_images(eff_images_in)
         vision_palette: list[str] = []
@@ -3365,13 +3392,18 @@ def _mission_worker(
             mem_parts.append(f"\nFichiers ciblés (@fichier) :\n{ctx_files_txt}\n")
         if safe_recalled:
             mem_parts.append(f"\nContexte mémoire Qdrant ({project_id}) :\n{safe_recalled}\n")
-        try:
-            from self_learning import recall_lessons_block as _recall_lessons
-            _lessons_blk = _recall_lessons(rds, project_id, safe_objective)
-            if _lessons_blk:
-                mem_parts.append(_lessons_blk)
-        except Exception:
-            pass
+        _lessons_blk = ""
+        if not explicit_new_project:
+            try:
+                from self_learning import recall_lessons_block as _recall_lessons
+                _proven = context_engine.relevant_checks(rds,project_id,pre_existing_files,safe_objective)
+                _tips = _recall_lessons(rds,project_id,safe_objective,max_items=2,max_chars=520)
+                _lessons_blk = "\n".join(filter(None,(_proven,_tips)))
+                if _lessons_blk:
+                    _lessons_blk = "\n"+_redact_secrets(support.redact_chat(_lessons_blk)[0])[0]+"\n"
+                    mem_parts.append(_lessons_blk)
+            except Exception:
+                pass
         url_diag = "" if support.web_disabled(safe_objective) else _inspect_prompt_urls_for_dev(safe_objective)
         if continuity_block:
             mem_parts.append(continuity_block)
@@ -3383,6 +3415,7 @@ def _mission_worker(
         if mode == "plan":
             _set_plan("code", ("analyze",), f"Exploration lecture seule de projects/{project_id}...")
             tools = _make_tools(ctx, read_only=True)
+            _plan_usage = {}
             raw_res = _safe_crew_kickoff(
                 {
                     "role": "Nova — Architecte (Mode Plan)",
@@ -3397,13 +3430,15 @@ def _mission_worker(
                 f"Projet actif: projects/{project_id}\nObjectif:\n{safe_objective}\n{mem_block}\nProduis un plan technique détaillé en français.",
                 "Plan d'implémentation/audit clair en français (aucune modification effectuée).",
                 on_step,
-                eco_mode,
+                eco_mode,usage_out=_plan_usage,
             )
             res, _ = _strip_think_blocks(raw_res)
             latency_ms = int((time.time() - t_start) * 1000)
-            est_tokens = max(200, (len(safe_objective) + len(res) + ctx.approx_chars) // 4)
-            tok_in = est_tokens // 2
-            tok_out = est_tokens - tok_in
+            _enc = tiktoken.get_encoding("cl100k_base").encode_ordinary
+            _measured = bool(_plan_usage.get("prompt_tokens") and _plan_usage.get("completion_tokens"))
+            tok_in = _plan_usage.get("prompt_tokens") or len(_enc(safe_objective+mem_block))+ctx.approx_chars//4
+            tok_out = _plan_usage.get("completion_tokens") or len(_enc(res))
+            est_tokens = tok_in+tok_out
             est_cost = 0.0 if actual_meta["cost_tier"] == "free" else round((est_tokens / 1000.0) * actual_meta["cost_per_1k"], 6)
             _record_usage_to_ui(
                 project_id, job_id, short_requested, routing["actual_model"], routing["actual_group"], tok_in, tok_out, est_cost
@@ -3418,6 +3453,8 @@ def _mission_worker(
                 extra={
                     "plan_steps": [dict(x) for x in _plan_state],
                     "cycles_used": 1,
+                    "usage_source": "crew" if _measured else "estimated",
+                    "cached_tokens": min(tok_in,_plan_usage.get("cached_prompt_tokens") or 0),
                     "latency_ms": latency_ms,
                     "tokens_estimated": est_tokens,
                     "tokens_in": tok_in,
@@ -4274,6 +4311,7 @@ def _mission_worker(
                 )
             mf_user = (
                 _brief.prompt+"\n"
+                + (_lessons_blk if not fresh_multi else "")
                 + (dev_thread if not fresh_multi else "")
                 + (f"{vision_block}\n" if vision_block else "")
                 + (f"{continuity_block}\n" if continuity_block else "")
@@ -4805,7 +4843,7 @@ def _mission_worker(
                     litellm_base_url=LITELLM_URL,
                     litellm_api_key=LITELLM_KEY,
                     nova_md_block=nova_md_txt,
-                    mem_block="\n".join(filter(None, (dev_thread, continuity_block, safe_recalled, url_diag))),
+                    mem_block=context_engine.dev_memory(dev_thread,continuity_block,safe_recalled,url_diag,_lessons_blk),
                     attached_block="\n\n".join(filter(None, (ctx_files_txt, vision_block, _site_clone_block))),
                     planner_notes=planner_notes,
                     ctx=ctx,
@@ -5547,7 +5585,10 @@ def _mission_worker(
                 )
 
                 open_bugs = audit_dict.get("blocking_bugs") or audit_dict.get("bugs") or []
-                verdict = audit_dict.get("verdict", "PASS")
+                verdict = audit_dict.get("verdict") or "FAIL"
+                if cur_bqa_bugs or cur_vm_issue or _journey_issue or open_bugs and audit_dict.get("blocking_bugs"):
+                    verdict = "FAIL"
+                audit_dict["verdict"] = verdict
                 if cycle_trace:
                     cycle_trace[-1]["audit_verdict"] = verdict
                     cycle_trace[-1]["bugs_count"] = len(open_bugs)
@@ -5995,6 +6036,13 @@ def _mission_worker(
         final_verdict,stop_reason = delivery.review_outcome(
             not lead_plan["run_auditor"] or bool(last_audit and last_audit.get("verdict")=="PASS"),
             bool(ctx.files_touched),final_verdict,stop_reason,_brief.creation,_brief.journey,cart_result,budget_stopped)
+        if final_verdict=="PASS" and ctx.files_touched and mode!="plan":
+            problem = quality.gap(ctx,safe_objective)
+            if not problem and not browser_passed and (used_fast_static_web or lead_plan["kind"]=="multi_file_web" or
+                    any(f.rsplit("/",1)[-1]=="index.html" for f in ctx.files_touched)):
+                problem = "rendu ordinateur et mobile non validé dans Chromium"
+            if problem:
+                final_verdict,stop_reason = "FAIL",problem
         # Stage only mission-touched changes on the mission branch (never sweep unrelated untracked files)
         git_diff = ""
         if git_cp:
@@ -6115,7 +6163,8 @@ def _mission_worker(
             enriched_result += f"\n> ⚠ Arrêt préventif. Consommation de {est_tokens}/{max_tokens_budget} tokens et `${est_cost:.5f}` sur `${eff_max_cost:g}`.\n"
 
         # Keep the existing technical record available on demand, separate from the Dev reply.
-        _report = _redact_secrets(support.redact_chat(support.middle_clip(enriched_result,14000))[0])[0]
+        _evidence = quality.report(ctx)
+        _report = _redact_secrets(support.redact_chat(support.middle_clip(enriched_result+_evidence,14000))[0])[0]
         _report_key = f"nova:report:{job_id}"
         rds.set(_report_key,_report,ex=86400*7)
         _result = delivery.recap(
@@ -6123,12 +6172,14 @@ def _mission_worker(
             issues=delivery.clean_issue((last_audit or {}).get("blocking_bugs") or (last_audit or {}).get("bugs")),
             checked=bool(last_audit and last_audit.get("verdict")=="PASS"),browser=browser_passed,cart=cart_result,
             preview=preview_info,exit_code=ctx.last_exec_exit,tokens=est_tokens,cost=est_cost,read_only=(mode=="plan"))
-        _result = _redact_secrets(support.redact_chat(_result)[0])[0]
+        _result = _redact_secrets(support.redact_chat(_result+_evidence)[0])[0]
         if not usage_recorded_inline:
             _record_usage_to_ui(
                 project_id, job_id, short_requested, routing["actual_model"], routing["actual_group"], tok_in, tok_out, est_cost
             )
-        if ctx.files_touched:
+        if ctx.files_touched and final_verdict=="PASS":
+            context_engine.remember(rds,project_id,job_id,final_verdict,ctx.files_touched,
+                                    getattr(ctx,"nova_checks",set()),browser_passed,cart_result)
             _store_qdrant_memory(
                 project_id,
                 f"Mission [{project_id}] ({cycles_used} cycles, exit={ctx.last_exec_exit}, files={','.join(ctx.files_touched)}): {safe_objective[:350]} -> {final_summary[:450]}",
@@ -6606,11 +6657,12 @@ async def purge_project_state(project_id: str, authorization: str | None = Heade
             if item.get("project_id") != clean_proj:
                 continue
             jid = str(item.get("job_id") or k.split(":", 1)[1])
-            await r.delete(k, f"mission:cancel:{jid}")
+            await r.delete(k, f"mission:cancel:{jid}", f"nova:report:{jid}")
             await r.lrem("missions:index", 0, jid)
             await r.lrem("missions:recent", 0, jid)
             redis_deleted += 1
         lessons_deleted = bool(await r.delete(f"nova:lessons:proj:{clean_proj}"))
+        await r.delete(f"nova:checks:{clean_proj}")
     finally:
         await r.aclose()
 
@@ -7068,81 +7120,18 @@ async def chat_assist(req: ChatAssistRequest, authorization: str | None = Header
     user_text, _n_secrets = _redact_secrets(user_text)
     local_only = requested_raw == "fast-local"
     no_web = local_only or req.use_web_search is False or support.web_disabled(user_text) or bool(_n_private or _n_secrets)
-    urls_in_prompt = [] if no_web else URL_EXTRACT_RE.findall(user_text)[:2]
+    urls_in_prompt = [] if no_web else list(dict.fromkeys(URL_EXTRACT_RE.findall(user_text)))[:2]
     is_date_only = bool(DATE_ONLY_RE.match(user_text.strip()))
     should_search = not no_web and ((req.use_web_search is True) or (
         req.use_web_search is None and not is_date_only and bool(WEB_INTENT_RE.search(user_text))
     ))
 
     async def gather_web_context() -> dict[str, Any]:
-        sources: list[dict[str, str]] = []
-        web_search_used = False
-        web_query = ""
-        web_engines: list[str] = []
-        web_rate_limited = False
-        web_warning = ""
-        web_context_parts: list[str] = []
-
-        async with httpx.AsyncClient(timeout=14.0) as tclient:
-            for u in urls_in_prompt:
-                try:
-                    r_wf = await tclient.post(
-                        f"{TOOLS_URL}/tools/web/fetch",
-                        headers={"Authorization": f"Bearer {TOOLS_KEY}"},
-                        json={"url": u},
-                    )
-                    if r_wf.status_code == 200:
-                        data = r_wf.json()
-                        if data.get("ok"):
-                            snippet = (data.get("output") or "")[:3000]
-                            web_context_parts.append(f"### Contenu de la page {u}\n{snippet}")
-                            sources.append({"title": u, "url": u, "snippet": snippet[:180], "source": "web_fetch"})
-                            continue
-                    web_warning = f"Lecture URL refusée ou indisponible ({u}: HTTP {r_wf.status_code})"
-                except Exception:
-                    web_warning = f"Lecture URL indisponible ({u})"
-
-            if should_search and user_text.strip():
-                web_query = _clean_search_query(user_text)[:450]
-                try:
-                    r_ws = await tclient.post(
-                        f"{TOOLS_URL}/tools/web/search",
-                        headers={"Authorization": f"Bearer {TOOLS_KEY}"},
-                        json={"query": web_query, "max_results": 5, "lang": "fr"},
-                    )
-                    if r_ws.status_code == 200:
-                        data = r_ws.json()
-                        d = data.get("data") if isinstance(data, dict) else None
-                        if data.get("ok") and isinstance(d, dict):
-                            web_search_used = True
-                            web_engines = d.get("engines_used") or []
-                            web_rate_limited = bool(d.get("rate_limited"))
-                            if d.get("warnings"):
-                                web_warning = "; ".join(str(w) for w in d["warnings"][:2])
-                            for item in (d.get("results") or [])[:5]:
-                                sources.append({
-                                    "title": str(item.get("title") or ""),
-                                    "url": str(item.get("url") or ""),
-                                    "snippet": str(item.get("snippet") or ""),
-                                    "source": str(item.get("source") or "web"),
-                                })
-                            if sources:
-                                lines = [f"- [{s['title']}]({s['url']}) ({s['source']}) : {s['snippet']}" for s in sources]
-                                web_context_parts.append("### Résultats de recherche web gratuite (en direct)\n" + "\n".join(lines))
-                    else:
-                        web_warning = f"Recherche web momentanément indisponible (HTTP {r_ws.status_code})"
-                except Exception:
-                    web_warning = "Recherche web momentanément indisponible (timeout)"
-
-        return {
-            "sources": sources,
-            "web_search_used": web_search_used,
-            "web_query": web_query,
-            "web_engines": web_engines,
-            "web_rate_limited": web_rate_limited,
-            "web_warning": web_warning,
-            "web_context_parts": web_context_parts,
-        }
+        query = _clean_search_query(user_text)[:450] if should_search and user_text.strip() else ""
+        if not query and not urls_in_prompt:
+            return await context_engine.gather_web(None,"","",[],"")
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            return await context_engine.gather_web(client,TOOLS_URL,TOOLS_KEY,urls_in_prompt,query)
 
     def build_sys_prompt(web_parts: list[str]) -> str:
         now_fr = _paris_now_fr()

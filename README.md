@@ -10,14 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-Axum%20%2B%20Tauri%20v2%20%2B%20Wasmtime-f97316?style=flat-square&logo=rust&logoColor=white)](rust-tools/)
 [![Python](https://img.shields.io/badge/Python-3.12%20FastAPI%20Orchestrator-3b82f6?style=flat-square&logo=python&logoColor=white)](crew-orchestrator/)
 [![Docker](https://img.shields.io/badge/Docker-9%20Hardened%20Services-0ea5e9?style=flat-square&logo=docker&logoColor=white)](compose.yaml)
-[![Tests](https://img.shields.io/badge/Tests-191%20Python%20%2B%20Rust%20Unit-22c55e?style=flat-square)](crew-orchestrator/test_web.py)
+[![Tests](https://img.shields.io/badge/Tests-210%20Python%20%2B%20Rust%20%2B%20Playwright-22c55e?style=flat-square)](crew-orchestrator/test_nova.py)
 [![Security](https://img.shields.io/badge/Sandbox-Offline%20%7C%20Read--Only%20%7C%20ZDR-8b5cf6?style=flat-square)](SECURITY.md)
 
 <br />
 
-<img src="docs/screenshots/nova-desktop-hero.png" alt="Nova Desktop v1.4 — Interface principale avec checklist dynamique, Auto-QA Chromium et Navigateur Nova intégré" width="100%" />
+<img src="docs/screenshots/nova-v15-dev.png" alt="Nova Desktop v1.5 — Studio de développement : interface épurée, 10 commandes locales, Diffs à la demande et synchronisation PC sécurisée" width="100%" />
 
-*Nova Desktop v1.4 : checklist contextuelle temps réel, preuve Auto-QA Chromium (`9.2/10`), verdict d'audit indépendant et Navigateur Nova sandboxé.*
+*Nova Desktop v1.5 : refonte Studio sombre, 10 commandes locales `0 €` (`/recette`, `/outils`, `/competences`, `/details`…), Diffs paresseux et synchronisation 3-voies SHA-256 sans suppression destructive.*
 
 </div>
 
@@ -39,17 +39,24 @@ La plupart des assistants IA génèrent du code « à l'aveugle » sans le compi
 
 ## 📸 Galerie de l'application & réalisations réelles
 
-### L'interface Nova Workbench (Dev, Sécurité, Rust & Chat)
+### Nova Desktop v1.5 — Interface Studio (Dev, Chat & Synchronisation PC)
 
-| Développement 3D / Rust + WASM + Preview Live | Audit Sécurité CyberShield + Tests Pytest |
+| Chat Lecture Seule (`0 €` · Web parallèle) | Synchronisation 3-Voies PC ↔ VPS (`sync_guard.rs`) |
 | :---: | :---: |
-| <img src="docs/screenshots/nova-workbench-3d-wasm.jpg" alt="Nova Workbench Rust WASM 3D" width="100%" /> | <img src="docs/screenshots/nova-workbench-security.jpg" alt="Nova Workbench Audit Sécurité" width="100%" /> |
-| *Compilation `cargo test --offline` + `wasm32`, audit indépendant `PASS` (`$0.01188`) et preview WebGL2 sandboxée.* | *Red/Blue Team défensif : `16/16 pytest`, `7/7` attaques bloquées (PBKDF2, HMAC, anti-SSRF, anti-traversal).* |
+| <img src="docs/screenshots/nova-v15-chat.png" alt="Nova Desktop v1.5 — Mode Chat" width="100%" /> | <img src="docs/screenshots/nova-v15-folders.png" alt="Nova Desktop v1.5 — Projets et dossiers synchronisés" width="100%" /> |
+| *Mode Chat isolé en lecture seule, fetch Web parallèle (`611 ms → 209 ms`), choix `fast-local` (Ollama) et protection des secrets.* | *Synchronisation sécurisée par empreinte SHA-256 : écritures atomiques, garde anti-jonctions Windows, résolution de conflits sans perte.* |
 
-| Bibliothèque Cryptographique Rust pure (`24/24` tests) | Mode Chat Instantané (`0 €` strict · Recherche Web) |
+### Missions autonomes en direct (Checklist, Auto-QA Chromium, 3D/WASM & Sécurité)
+
+| Nova Desktop en mission active (Checklist + QA Chromium) | Développement 3D / Rust + WASM + Preview Live |
 | :---: | :---: |
-| <img src="docs/screenshots/nova-workbench-rust-crypto.jpg" alt="Nova Workbench Rust Crypto" width="100%" /> | <img src="docs/screenshots/nova-chat-mode.jpg" alt="Nova Mode Chat" width="100%" /> |
-| *SHA-256 FIPS 180-4, HMAC RFC 2104, Encrypt-then-MAC vérifiés en sandbox hors-ligne + rendu terminal live.* | *Mode Chat rapide séparé du mode Dev, historique PostgreSQL synchronisé et coûts à `$0.00`.* |
+| <img src="docs/screenshots/nova-desktop-hero.png" alt="Nova Desktop — Checklist dynamique et Auto-QA Chromium" width="100%" /> | <img src="docs/screenshots/nova-workbench-3d-wasm.jpg" alt="Nova Workbench Rust WASM 3D" width="100%" /> |
+| *Checklist contextuelle temps réel, Auto-QA Chromium (`9.2/10`), audit indépendant et Navigateur Nova sandboxé.* | *Compilation `cargo test --offline` + `wasm32`, audit indépendant `PASS` (`$0.01188`) et preview WebGL2 sandboxée.* |
+
+| Audit Sécurité CyberShield + Tests Pytest | Bibliothèque Cryptographique Rust pure (`24/24` tests) |
+| :---: | :---: |
+| <img src="docs/screenshots/nova-workbench-security.jpg" alt="Nova Workbench Audit Sécurité" width="100%" /> | <img src="docs/screenshots/nova-workbench-rust-crypto.jpg" alt="Nova Workbench Rust Crypto" width="100%" /> |
+| *Red/Blue Team défensif : `16/16 pytest`, `7/7` attaques bloquées (PBKDF2, HMAC, anti-SSRF, anti-traversal).* | *SHA-256 FIPS 180-4, HMAC RFC 2104, Encrypt-then-MAC vérifiés en sandbox hors-ligne + rendu terminal live.* |
 
 ---
 
@@ -74,7 +81,7 @@ Nova repose sur **9 micro-services Docker durcis** répartis sur 3 réseaux isol
 ```mermaid
 flowchart TB
     subgraph Client["Poste Utilisateur"]
-        Desktop["Nova Desktop v1.4 (Tauri v2 · Windows)<br/>Tunnel SSH · Navigateur WebView2 · Sync PC"]
+        Desktop["Nova Desktop v1.5 (Tauri v2 · Windows)<br/>Tunnel SSH · Navigateur WebView2 · Sync 3-Voies SHA-256"]
         Browser["Navigateur Web Local<br/>http://127.0.0.1:3000"]
     end
 
@@ -116,15 +123,15 @@ flowchart TB
 
 | Module | Capacités principales |
 |---|---|
-| **🤖 Agent Universel Autonome** (`crew-orchestrator/`) | Boucle fermée multi-cycles, `write_file`, `patch_file`, `replace_lines`, `ast_outline`, `repo_map`, `search_code`, compactage de schémas (-30 % de tokens), coupe-circuits anti-boucle & escalade adaptative. |
-| **⚡ Commandes Locales `0 €` & Budgets** (`nova_support.py`, `nova_delivery.py`) | Commandes instantanées sans appel LLM (`/aide`, `/reseau`, `/journaux`, `/droits`, `/outils`, `/securite`, `/diagnostic`, `/details`), plafond strict `/budget <N>`, résumés Dev concis + test parcours panier Chromium hors-ligne. |
+| **🤖 Agent Universel & Contexte Compact** (`crew-orchestrator/`, `nova_context.py`) | Boucle fermée multi-cycles, `write_file`, `patch_file`, `replace_lines`, `ast_outline`, `repo_map`, `search_code`, compactage contexte & schémas (**-32 % de tokens** sur la 1re requête Dev), détection monorepo, coupe-circuits anti-boucle & escalade adaptative. |
+| **⚡ 10 Commandes Locales `0 €` & Recette Stricte** (`nova_support.py`, `nova_delivery.py`, `nova_quality.py`) | Commandes instantanées sans appel LLM (`/aide`, `/reseau`, `/journaux`, `/droits`, `/outils`, `/recette`, `/securite`, `/diagnostic`, `/details`, `/competences`), plafond strict `/budget <N>`, comptage réel de suites de tests (`pytest`, `unittest`, `cargo test`, `node --test`, `bun test`), consultation bornée de guides officiels & test parcours panier Chromium hors-ligne. |
 | **🎨 Studio 3D & Rust/WASM** (`vendor/nova3d.min.js`) | Moteur procédural 3D intégré hors-ligne (textures PBR, humains/animaux articulés, pistes, bâtiments, ciels) + compilation `cargo build --target wasm32-unknown-unknown` avec injection automatique `{{NOVA_WASM:...}}`. |
 | **🌐 Clonage & Refonte Multi-Pages** (`site_cloner.py`) | Capture Chromium réelle d'un site (styles, polices, images locales, méga-menus, sous-pages) et assemblage d'un miroir navigable 100 % compatible CSP sandbox. |
 | **🛡️ CyberShield Défensif** (`cyber_shield.py`) | Scanner statique 21+ règles OWASP/CWE + AST Python, audit réseau passif anti-SSRF (DNS/SPF/DMARC/CAA, TLS 1.3, en-têtes HTTP/CSP/CORS), auto-apprentissage permanent des règles de sécurité. |
 | **📡 Streaming SRE & Safe-Ops SSH** (`streaming_sre.py`, `ssh_ops.rs`) | Diagnostic lecteur HLS/DASH/HTML5 en Chromium + gestion SSH de serveurs distants (`RO` par défaut, commandes destructrices bloquées, sauvegarde automatique + rollback 1 clic, validation humaine obligatoire). |
 | **👁️ Vision & Vidéo → Code** (`vision_engine.py`, `browser_qa.py`) | Analyse d'images de référence ou storyboards vidéo (extraction keyframes) + auto-évaluation visuelle Chromium Desktop & Mobile après chaque génération. |
 | **🧩 Plugins WebAssembly** (`wasm-plugins/`) | Exécution de plugins `.wasm` via **Wasmtime** en mémoire pure (zéro WASI, zéro réseau, zéro FS, fuel plafonné) + lint automatique post-patch. |
-| **🖥️ Application Desktop Windows** (`desktop/`) | Client natif **Tauri v2** léger avec tunnel SSH automatique, synchronisation bidirectionnelle PC ↔ VPS, fenêtre Navigateur Nova dédiée et mises à jour signées. |
+| **🖥️ Application Desktop Windows v1.5** (`desktop/`) | Client natif **Tauri v2** Studio sombre avec tunnel SSH automatique, synchronisation 3-voies SHA-256 (`sync_guard.rs` : écritures atomiques, garde anti-jonctions, dialogue de conflit), Diffs paresseux, fenêtre Navigateur Nova dédiée et mises à jour signées. |
 
 ---
 
@@ -232,13 +239,15 @@ Nova/
 │   ├── self_learning.py          # Auto-apprentissage persistant (Redis)
 │   ├── vision_engine.py          # Analyse d'images & vidéos de référence
 │   ├── nova_support.py           # Commandes locales 0 €, rédaction secrets Chat & compactage schémas
+│   ├── nova_context.py           # Compactage contexte Dev (-32 % tokens), racines monorepo & /competences
+│   ├── nova_quality.py           # /recette, comptage réel suites de tests & consultation bornée guides officiels
 │   ├── nova_delivery.py          # Cadrage Dev, résumés concis (/details) & recette panier Chromium
 │   ├── test_web.py               # Suite principale de 152 tests automatisés
-│   └── test_nova.py              # Suite de 39 tests (Chat résilient, commandes locales & parcours)
+│   └── test_nova.py              # Suite de 58 tests (Chat, commandes locales, contexte, qualité & parcours)
 ├── rust-tools/                   # API outils haute performance & Sandbox hors-ligne (Rust)
 │   └── src/                      # main.rs, bin/dev_sandbox.rs, preview.rs, plugins.rs, ssh_ops.rs, security.rs
 ├── rust-ui/                      # Interface Web Workbench + SSE + PostgreSQL (Rust Axum)
-├── desktop/                      # Application Windows Tauri v2 (Nova Desktop v1.4)
+├── desktop/                      # Application Windows Tauri v2 (Nova Desktop v1.5)
 ├── wasm-plugins/                 # Plugin d'audit WebAssembly compilé (Wasmtime, zéro WASI)
 ├── vendor/                       # Librairies 3D hors-ligne (three.min.js + nova3d.min.js)
 ├── scripts/                      # setup.sh, nova-vps-target.sh (Safe-Ops SSH), nova-vps-cleanup.sh
@@ -249,7 +258,7 @@ Nova/
 
 ## 🧪 Tests & Vérification
 
-La suite automatisée couvre **191 tests Python** (`39` dans `test_nova.py` + `152` dans `test_web.py`) et les tests unitaires Rust (`rust-tools`, `rust-ui`, `wasm-plugins`) :
+La suite automatisée couvre **210 tests Python** (`58` dans `test_nova.py` + `152` dans `test_web.py`), les tests unitaires Rust (`rust-tools`, `rust-ui`, `wasm-plugins`, `nova-client`, `nova-desktop` + `sync_guard.rs`) et les tests Playwright Desktop (`dev-chat.cjs`, `desktop-sync.cjs`) :
 
 ```bash
 # Tests Python (zéro SyntaxWarning)
@@ -260,7 +269,7 @@ python3 -W error::SyntaxWarning -m py_compile crew-orchestrator/*.py
 (cd rust-ui && cargo test)
 ```
 
-Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour la commande complète d'exécution des 191 tests et [`SECURITY.md`](SECURITY.md) pour le détail complet du modèle de sécurité.
+Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour la commande complète d'exécution des 210 tests et [`SECURITY.md`](SECURITY.md) pour le détail complet du modèle de sécurité.
 
 ---
 
