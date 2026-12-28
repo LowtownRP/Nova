@@ -4,7 +4,7 @@ Les contributions, idées, améliorations de playbooks, nouveaux outils et corre
 
 ## Lancer la suite de tests en local
 
-### Tests Python (`crew-orchestrator` — 210 tests)
+### Tests Python (`crew-orchestrator` — 211 tests)
 
 ```bash
 cd crew-orchestrator

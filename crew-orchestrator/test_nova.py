@@ -604,3 +604,10 @@ class NovaChat(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Go", quality.references("Serveur Linux 16 Go RAM"))
         self.assertIn("Go", quality.references("Corriger le module go.mod et lancer go test"))
 
+    def test_mirror_runtime_wires_video_players_and_large_web_handoff(self):
+        import pathlib, site_cloner
+        self.assertIn("function initVideoPlayers", site_cloner._MIRROR_APP_JS)
+        self.assertIn("initVideoPlayers(document)", site_cloner._MIRROR_APP_JS)
+        app_src = pathlib.Path(app.__file__).read_text(encoding="utf-8")
+        self.assertIn("def _check_large_web_handoff", app_src)
+

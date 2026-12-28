@@ -10,14 +10,14 @@
 [![Rust](https://img.shields.io/badge/Rust-Axum%20%2B%20Tauri%20v2%20%2B%20Wasmtime-f97316?style=flat-square&logo=rust&logoColor=white)](rust-tools/)
 [![Python](https://img.shields.io/badge/Python-3.12%20FastAPI%20Orchestrator-3b82f6?style=flat-square&logo=python&logoColor=white)](crew-orchestrator/)
 [![Docker](https://img.shields.io/badge/Docker-9%20Hardened%20Services-0ea5e9?style=flat-square&logo=docker&logoColor=white)](compose.yaml)
-[![Tests](https://img.shields.io/badge/Tests-210%20Python%20%2B%20Rust%20%2B%20Playwright-22c55e?style=flat-square)](crew-orchestrator/test_nova.py)
+[![Tests](https://img.shields.io/badge/Tests-211%20Python%20%2B%20Rust%20%2B%20Playwright-22c55e?style=flat-square)](crew-orchestrator/test_nova.py)
 [![Security](https://img.shields.io/badge/Sandbox-Offline%20%7C%20Read--Only%20%7C%20ZDR-8b5cf6?style=flat-square)](SECURITY.md)
 
 <br />
 
 <img src="docs/screenshots/nova-v15-dev.png" alt="Nova Desktop v1.5 — Studio de développement : interface épurée, 10 commandes locales, Diffs à la demande et synchronisation PC sécurisée" width="100%" />
 
-*Nova Desktop v1.5 : refonte Studio sombre, 10 commandes locales `0 €` (`/recette`, `/outils`, `/competences`, `/details`…), Diffs paresseux et synchronisation 3-voies SHA-256 sans suppression destructive.*
+*Nova Desktop v1.5.1 : refonte Studio sombre, 10 commandes locales `0 €` (`/recette`, `/outils`, `/competences`, `/details`…), Diffs paresseux et synchronisation 3-voies SHA-256 (propagation sécurisée des suppressions + garde anti-purge sur dossier absent).*
 
 </div>
 
@@ -243,11 +243,11 @@ Nova/
 │   ├── nova_quality.py           # /recette, comptage réel suites de tests & consultation bornée guides officiels
 │   ├── nova_delivery.py          # Cadrage Dev, résumés concis (/details) & recette panier Chromium
 │   ├── test_web.py               # Suite principale de 152 tests automatisés
-│   └── test_nova.py              # Suite de 58 tests (Chat, commandes locales, contexte, qualité & parcours)
+│   └── test_nova.py              # Suite de 59 tests (Chat, commandes locales, contexte, qualité & parcours)
 ├── rust-tools/                   # API outils haute performance & Sandbox hors-ligne (Rust)
 │   └── src/                      # main.rs, bin/dev_sandbox.rs, preview.rs, plugins.rs, ssh_ops.rs, security.rs
 ├── rust-ui/                      # Interface Web Workbench + SSE + PostgreSQL (Rust Axum)
-├── desktop/                      # Application Windows Tauri v2 (Nova Desktop v1.5)
+├── desktop/                      # Application Windows Tauri v2 (Nova Desktop v1.5.1)
 ├── wasm-plugins/                 # Plugin d'audit WebAssembly compilé (Wasmtime, zéro WASI)
 ├── vendor/                       # Librairies 3D hors-ligne (three.min.js + nova3d.min.js)
 ├── scripts/                      # setup.sh, nova-vps-target.sh (Safe-Ops SSH), nova-vps-cleanup.sh
@@ -258,7 +258,7 @@ Nova/
 
 ## 🧪 Tests & Vérification
 
-La suite automatisée couvre **210 tests Python** (`58` dans `test_nova.py` + `152` dans `test_web.py`), les tests unitaires Rust (`rust-tools`, `rust-ui`, `wasm-plugins`, `nova-client`, `nova-desktop` + `sync_guard.rs`) et les tests Playwright Desktop (`dev-chat.cjs`, `desktop-sync.cjs`) :
+La suite automatisée couvre **211 tests Python** (`59` dans `test_nova.py` + `152` dans `test_web.py`), les tests unitaires Rust (`rust-tools`, `rust-ui`, `wasm-plugins`, `nova-client`, `nova-desktop` + `sync_guard.rs`) et les tests Playwright Desktop (`dev-chat.cjs`, `desktop-sync.cjs`) :
 
 ```bash
 # Tests Python (zéro SyntaxWarning)
@@ -269,7 +269,7 @@ python3 -W error::SyntaxWarning -m py_compile crew-orchestrator/*.py
 (cd rust-ui && cargo test)
 ```
 
-Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour la commande complète d'exécution des 210 tests et [`SECURITY.md`](SECURITY.md) pour le détail complet du modèle de sécurité.
+Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour la commande complète d'exécution des 211 tests et [`SECURITY.md`](SECURITY.md) pour le détail complet du modèle de sécurité.
 
 ---
 

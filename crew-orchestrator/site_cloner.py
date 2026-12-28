@@ -1666,10 +1666,126 @@ _MIRROR_APP_JS = r"""/* Nova v5.0 — Universal Pixel-Identical Site Mirror Runt
     openSearchModal(inp ? inp.value : "");
   }, true);
 
+  // 6. Standard HTML5 <video> Player Rehydration (CSP-safe vanilla controls for cloned video/dialog elements)
+  function initVideoPlayers(root) {
+    const scope = root || document;
+    scope.querySelectorAll("video").forEach((video) => {
+      if (video.dataset.novaVideoWired === "1") return;
+      video.dataset.novaVideoWired = "1";
+      const container = video.closest("dialog, .lecteur, .player, [class*='player'], [class*='lecteur']") || video.parentElement || document.body;
+      const frame = container.querySelector(".lecteur-cadre, [class*='cadre']") || container;
+      const syncState = () => {
+        const paused = video.paused || video.ended;
+        frame.classList.toggle("en-pause", paused);
+        frame.classList.toggle("paused", paused);
+        const playBtn = container.querySelector('button[aria-label*="Lecture" i], button[aria-label*="Play" i], button[aria-label*="Pause" i], button.commande-lecture');
+        if (playBtn) {
+          playBtn.setAttribute("aria-label", paused ? "Lecture" : "Pause");
+          playBtn.setAttribute("aria-pressed", paused ? "false" : "true");
+        }
+      };
+      const togglePlay = () => {
+        if (video.paused || video.ended) {
+          const p = video.play();
+          if (p && typeof p.catch === "function") p.catch(() => { video.controls = true; });
+        } else {
+          video.pause();
+        }
+      };
+      video.addEventListener("play", syncState);
+      video.addEventListener("pause", syncState);
+      video.addEventListener("ended", syncState);
+      video.addEventListener("error", () => { video.controls = true; });
+      video.addEventListener("click", (ev) => { ev.stopPropagation(); togglePlay(); });
+
+      const fmt = (sec) => {
+        const s = Math.max(0, Math.floor(Number(sec) || 0));
+        return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      };
+      const slider = container.querySelector('[role="slider"]');
+      if (slider) {
+        const updateSlider = () => {
+          const dur = Number(video.duration) || 0;
+          const cur = Number(video.currentTime) || 0;
+          const pct = dur > 0 ? Math.min(100, Math.max(0, (cur / dur) * 100)) : 0;
+          slider.setAttribute("aria-valuemax", String(Math.round(dur)));
+          slider.setAttribute("aria-valuenow", String(Math.round(cur)));
+          slider.setAttribute("aria-valuetext", fmt(cur) + " sur " + fmt(dur));
+          slider.style.setProperty("--progression", pct.toFixed(2) + "%");
+          slider.style.setProperty("--niveau", pct.toFixed(2) + "%");
+          const fill = slider.querySelector(".barre-lue, .barre-progres, [class*='progres'], [class*='rempl'], [class*='fill']");
+          if (fill) fill.style.width = pct.toFixed(2) + "%";
+        };
+        video.addEventListener("timeupdate", updateSlider);
+        video.addEventListener("loadedmetadata", updateSlider);
+        slider.addEventListener("click", (ev) => {
+          const rect = slider.getBoundingClientRect();
+          const dur = Number(video.duration) || 0;
+          if (rect.width > 0 && dur > 0) {
+            const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
+            video.currentTime = ratio * dur;
+            updateSlider();
+          }
+        });
+      }
+
+      let wiredAnyBtn = false;
+      container.querySelectorAll("button").forEach((btn) => {
+        const lbl = ((btn.getAttribute("aria-label") || "") + " " + (btn.getAttribute("data-info") || "") + " " + (btn.className || "")).toLowerCase();
+        if (/commande-lecture|lecture|play|pause/.test(lbl) && !/quitter|fermer|close|suivant|next/.test(lbl)) {
+          wiredAnyBtn = true;
+          btn.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); togglePlay(); });
+        } else if (/reculer|rewind|-10/.test(lbl)) {
+          wiredAnyBtn = true;
+          btn.addEventListener("click", (ev) => { ev.preventDefault(); video.currentTime = Math.max(0, (video.currentTime || 0) - 10); });
+        } else if (/avancer|forward|\+10/.test(lbl)) {
+          wiredAnyBtn = true;
+          btn.addEventListener("click", (ev) => { ev.preventDefault(); video.currentTime = Math.min(video.duration || (video.currentTime + 10), (video.currentTime || 0) + 10); });
+        } else if (/couper le son|mute|son/.test(lbl)) {
+          wiredAnyBtn = true;
+          btn.addEventListener("click", (ev) => { ev.preventDefault(); video.muted = !video.muted; btn.setAttribute("aria-pressed", video.muted ? "true" : "false"); });
+        } else if (/plein [ée]cran|fullscreen|commande-plein/.test(lbl)) {
+          wiredAnyBtn = true;
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            try {
+              if (document.fullscreenElement) document.exitFullscreen?.();
+              else (container.requestFullscreen || video.requestFullscreen)?.call(container.requestFullscreen ? container : video);
+            } catch (_) {}
+          });
+        } else if (/quitter la lecture|lecteur-retour|fermer|close/.test(lbl)) {
+          wiredAnyBtn = true;
+          btn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            video.pause();
+            const dlg = btn.closest("dialog");
+            if (dlg) { if (typeof dlg.close === "function" && dlg.open) dlg.close(); dlg.removeAttribute("open"); }
+          });
+        }
+      });
+
+      const vol = container.querySelector('input[type="range"][aria-label*="Volume" i], .volume input[type="range"]');
+      if (vol) {
+        vol.addEventListener("input", () => {
+          const v = Math.min(1, Math.max(0, Number(vol.value) || 0));
+          video.volume = v;
+          video.muted = v === 0;
+          vol.style.setProperty("--niveau", Math.round(v * 100) + "%");
+        });
+      }
+
+      if (!wiredAnyBtn) {
+        video.controls = true;
+      }
+      syncState();
+    });
+  }
+
   // Boot
   initMegaMenus();
   initCarousels(document);
   initInteractiveWidgets(document);
+  initVideoPlayers(document);
   if (window.location.hash && window.location.hash.startsWith("#/")) {
     renderRoute(window.location.hash.slice(1), false, "");
   }

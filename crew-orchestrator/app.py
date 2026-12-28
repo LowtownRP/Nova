@@ -3562,6 +3562,51 @@ def _mission_worker(
             _publish_event(rds, job_id, "usage", f"Plan · {web_in + web_out} tokens", "running",
                            extra={"tokens_in": web_in, "tokens_out": web_out, "tokens_estimated": web_in + web_out,
                                   "estimated_cost_usd": job_cost_usd, "cached_tokens": total_cached_tokens, "max_tokens_budget":max_tokens_budget})
+        def _check_large_web_handoff(kind_name: str) -> str:
+            """Switch large/truncated existing web projects to universal_agent instead of crashing fast-paths."""
+            if kind_name == "static_web":
+                st_h, rd_h = _call_rust_raw("/tools/fs/read", {"path": f"projects/{project_id}/index.html"}, timeout=8.0)
+                if st_h == 200 and rd_h.get("ok"):
+                    if (rd_h.get("meta") or {}).get("truncated") or len(rd_h.get("output") or "") > 128000:
+                        return "index.html (>128 Ko)"
+                return ""
+            if kind_name == "multi_file_web":
+                sc_lh, ls_h = _call_rust_raw("/tools/fs/list", {"path": f"projects/{project_id}", "max_depth": 5}, timeout=8.0)
+                if sc_lh != 200 or not ls_h.get("ok"):
+                    return ""
+                pref_h = f"projects/{project_id}/"
+                total_h = 0
+                for ep_h in (ls_h.get("output") or "").splitlines():
+                    ep_h = ep_h.strip()
+                    if not ep_h or ep_h.endswith("/") or not ep_h.startswith(pref_h):
+                        continue
+                    rel_h = ep_h[len(pref_h):]
+                    if not rel_h.lower().endswith((".html", ".htm", ".css", ".js", ".mjs")):
+                        continue
+                    sc_rh, rd_rh = _call_rust_raw("/tools/fs/read", {"path": ep_h, "max_bytes": 262144}, timeout=8.0)
+                    if sc_rh != 200 or not rd_rh.get("ok") or (rd_rh.get("meta") or {}).get("truncated"):
+                        return f"{rel_h} (>256 Ko)"
+                    total_h += len(rd_rh.get("output") or "")
+                    if total_h > 320000:
+                        return f"projet web volumineux ({total_h // 1024} Ko)"
+            return ""
+
+        _wants_fresh_web = bool(re.search(
+            r"\b(reparts?\s+de\s+z[ée]ro|depuis\s+z[ée]ro|remplace\s+tout|efface\s+et\s+cr[ée]e)\b",
+            safe_objective[:1200],
+            re.IGNORECASE,
+        ))
+        if lead_plan["kind"] in ("static_web", "multi_file_web") and mode in ("auto", "approve") and not _wants_fresh_web:
+            _large_why = _check_large_web_handoff(lead_plan["kind"])
+            if _large_why:
+                _publish_event(
+                    rds, job_id, "cycle",
+                    f"Fichier volumineux détecté ({_large_why}) → bascule automatique sur l'agent universel (lecture ciblée & patch).",
+                    "running",
+                )
+                lead_plan["kind"] = "universal"
+                used_fast_static_web = False
+
         if lead_plan["kind"] == "static_web" and mode in ("auto", "approve"):
             if eff_images_in and not vision_blueprint:
                 raise RuntimeError("Référence visuelle illisible ou analyse indisponible. Page conservée, réessaie avec une image plus petite.")
