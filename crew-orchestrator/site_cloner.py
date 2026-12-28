@@ -1672,7 +1672,20 @@ _MIRROR_APP_JS = r"""/* Nova v5.0 — Universal Pixel-Identical Site Mirror Runt
     scope.querySelectorAll("video").forEach((video) => {
       if (video.dataset.novaVideoWired === "1") return;
       video.dataset.novaVideoWired = "1";
-      const container = video.closest("dialog, .lecteur, .player, [class*='player'], [class*='lecteur']") || video.parentElement || document.body;
+      const dlg = video.closest("dialog");
+      if (dlg && dlg.hasAttribute("open")) {
+        try {
+          if (typeof dlg.showModal === "function") {
+            if (dlg.open) dlg.close();
+            dlg.showModal();
+          }
+        } catch (_) {
+          dlg.style.position = "fixed";
+          dlg.style.inset = "0";
+          dlg.style.zIndex = "99999";
+        }
+      }
+      const container = dlg || video.closest(".lecteur, .player, [class*='player'], [class*='lecteur']") || video.parentElement || document.body;
       const frame = container.querySelector(".lecteur-cadre, [class*='cadre']") || container;
       const syncState = () => {
         const paused = video.paused || video.ended;
@@ -1776,6 +1789,12 @@ _MIRROR_APP_JS = r"""/* Nova v5.0 — Universal Pixel-Identical Site Mirror Runt
 
       if (!wiredAnyBtn) {
         video.controls = true;
+      } else {
+        requestAnimationFrame(() => {
+          const pb = container.querySelector('button.commande-lecture, button[aria-label*="Lecture" i], button[aria-label*="Play" i]');
+          const r = pb ? pb.getBoundingClientRect() : null;
+          if (!r || r.width < 4 || r.height < 4) video.controls = true;
+        });
       }
       syncState();
     });
