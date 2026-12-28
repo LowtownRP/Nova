@@ -620,3 +620,12 @@ class NovaChat(unittest.IsolatedAsyncioTestCase):
         self.assertIn("data:image/jpeg;base64,[BASE64_OMITTED_5000_CHARS]", out)
         self.assertLess(len(out), 200)
 
+    def test_compact_search_output_windows_minified_lines(self):
+        import universal_agent as ua
+        pad = "<div>" + ("x" * 20000) + "</div>"
+        raw = f'projects/demo/index.html:13:{pad}<dialog class="lecteur" aria-label="Lecture : Avengers"><video src="https://example.com/v.mp4"></video></dialog>{pad}'
+        out = ua._compact_search_output(raw, "Avengers")
+        self.assertIn("Lecture : Avengers", out)
+        self.assertIn("https://example.com/v.mp4", out)
+        self.assertLess(len(out), 900)
+

@@ -554,6 +554,44 @@ def _strip_large_data_uris(text: str) -> str:
         text,
     )
 
+
+def _compact_search_output(raw_output: str, query: str) -> str:
+    """Window matches inside minified/very long lines (>500 chars) so search_code shows exact context around each match."""
+    if not raw_output:
+        return raw_output
+    try:
+        rx = re.compile(query, re.IGNORECASE)
+    except re.error:
+        rx = re.compile(re.escape(query), re.IGNORECASE)
+    out_lines: list[str] = []
+    for line in raw_output.splitlines():
+        if len(line) <= 500:
+            out_lines.append(_strip_large_data_uris(line))
+            continue
+        m_hdr = re.match(r"^([^:\n]+:\d+:)(.*)$", line)
+        prefix, body = (m_hdr.group(1), m_hdr.group(2)) if m_hdr else ("", line)
+        compact_body = _strip_large_data_uris(body)
+        hits = list(rx.finditer(compact_body))
+        if not hits:
+            out_lines.append(f"{prefix} {compact_body[:450]} ... [ligne minifiée {len(body)} car]")
+            continue
+        taken = 0
+        last_end = -1
+        for h in hits:
+            if h.start() < last_end:
+                continue
+            lo = max(0, h.start() - 220)
+            hi = min(len(compact_body), h.end() + 260)
+            snip = compact_body[lo:hi]
+            out_lines.append(f"{prefix} [match @{h.start()}/{len(compact_body)}]: {snip}")
+            last_end = hi
+            taken += 1
+            if taken >= 6:
+                break
+        if len(hits) > taken:
+            out_lines.append(f"{prefix} ... (+{len(hits) - taken} autre(s) occurrence(s) sur cette ligne minifiée)")
+    return "\n".join(out_lines)
+
 WRITE_TOOL_NAMES = {"write_file", "append_file", "patch_file", "multi_patch", "replace_lines", "write_module_batch", "clone_website", "create_custom_tool", "run_custom_tool"}
 
 
@@ -2684,12 +2722,20 @@ def run_universal_dev_agent(
                 return f"Fichier introuvable ou illisible: {rel} (HTTP {sc}).", None
             s_arg = args.get("start_line")
             e_arg = args.get("end_line")
+            _raw_rf = _strip_large_data_uris(res.get("output") or "")
             formatted = _format_read_file_slice(
                 rel,
-                res.get("output") or "",
+                _raw_rf,
                 int(s_arg) if s_arg is not None else None,
                 int(e_arg) if e_arg is not None else None,
             )
+            if s_arg is None and e_arg is None and len(_raw_rf) > 14000 and _raw_rf.count("\n") <= 45:
+                _head_tail = (
+                    formatted[:7200]
+                    + "\n\n... [FICHIER MINIFIÉ · milieu omis : utilise `search_code(query='...')` pour extraire les balises exactes autour d'un mot-clé avant `patch_file`] ...\n\n"
+                    + formatted[-5600:]
+                )
+                return _clean_out(_head_tail, 14000), None
             return _clean_out(formatted, 14000), None
 
         if name == "find_files":
@@ -2878,7 +2924,8 @@ def run_universal_dev_agent(
             sc, res = call_rust("/tools/fs/search", {"query": q, "path": sub, "max_results": 50}, 10.0)
             if sc != 200 or not res.get("ok"):
                 return f"Erreur search_code (HTTP {sc}): {res.get('output', '')}", None
-            return _clean_out(res.get("output") or "(aucun résultat)", 9000), None
+            _raw_sc = res.get("output") or "(aucun résultat)"
+            return _clean_out(_compact_search_output(_raw_sc, q), 9000), None
 
         if name == "security_audit":
             sc, res = call_rust("/tools/plugins/security_audit", {"path": f"projects/{project_id}"}, 20.0)
@@ -3481,6 +3528,8 @@ def run_universal_dev_agent(
             rep_all = bool(args.get("replace_all", False))
             if not rel or not old_t:
                 return "Erreur: path et old_text requis.", None
+            if old_t == new_t or (old_t.strip() == new_t.strip() and len(old_t.splitlines()) <= 3):
+                return "⛔ Patch sans effet (old_text et new_text sont identiques). Applique une vraie modification fonctionnelle ou lis d'abord le fichier cible.", None
             if rel.lower().endswith((".js", ".mjs")) and _BARE_THREE_IMPORT_RE.search(new_t):
                 return (
                     f"⛔ `import ... from 'three'` est INTERDIT dans `{rel}` — utilise `const THREE = window.THREE;` (global UMD).",
@@ -4128,8 +4177,8 @@ def run_universal_dev_agent(
             if no_edit_turns >= 2:
                 publish_event(rds, job_id, "cycle", f"Livrable déjà validé ({no_edit_turns} tours sans retouche utile) -> passage direct en validation finale", "running")
                 break
-        if not read_only and not ssh_used and not _skip_blind_stall and turn > 2 and no_edit_turns >= 3:
-            if stall_nudges >= 3 and no_edit_turns >= 6:
+        if not read_only and not ssh_used and not _skip_blind_stall and turn > 3 and no_edit_turns >= 4:
+            if stall_nudges >= 4 and no_edit_turns >= 8:
                 budget_reason = (
                     f"Agent bloqué : {no_edit_turns} tours sans aucune écriture malgré {stall_nudges} relances. "
                     "Arrêt anticipé pour préserver le budget."
@@ -4137,8 +4186,14 @@ def run_universal_dev_agent(
                 break
             stall_nudges += 1
             _write_names = {"patch_file", "replace_lines"} if (scoped_repair or (rust_task and _has_rust_compile_or_test_error(last_check))) else ({"write_file", "append_file", "patch_file", "replace_lines", "clone_website"} if _allow_clone_tool else {"write_file", "append_file", "patch_file", "replace_lines"})
-            active_tools = [t for t in normal_tools if t["function"]["name"] in _write_names] or normal_tools
-            require_write = True
+            _has_read_any = bool(read_cache_ver or read_full_ver or edit_version > 0)
+            if stall_nudges >= 2 and _has_read_any:
+                active_tools = [t for t in normal_tools if t["function"]["name"] in _write_names] or normal_tools
+                require_write = True
+            else:
+                _allow_now = _write_names | {"read_file", "search_code"}
+                active_tools = [t for t in normal_tools if t["function"]["name"] in _allow_now] or normal_tools
+                require_write = False
             _missing = []
             _have_index = (f"projects/{project_id}/index.html" in ctx.files_touched) or bool(rust_files and "index.html" in rust_files)
             if rust_web and not _have_index and wasm_html_attempts >= 3:
