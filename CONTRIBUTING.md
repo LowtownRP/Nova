@@ -4,12 +4,12 @@ Les contributions, idées, améliorations de playbooks, nouveaux outils et corre
 
 ## Lancer la suite de tests en local
 
-### Tests Python (`crew-orchestrator` — 152 tests)
+### Tests Python (`crew-orchestrator` — 191 tests)
 
 ```bash
 cd crew-orchestrator
 uv sync --no-dev
-python -W error::SyntaxWarning -m unittest test_web.py
+python -W error::SyntaxWarning -m unittest test_nova.py test_web.py
 ```
 
 Pour exécuter également les tests autonomes (`test_*` hors classes `unittest`) :

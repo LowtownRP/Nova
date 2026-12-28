@@ -10,7 +10,7 @@
 [![Rust](https://img.shields.io/badge/Rust-Axum%20%2B%20Tauri%20v2%20%2B%20Wasmtime-f97316?style=flat-square&logo=rust&logoColor=white)](rust-tools/)
 [![Python](https://img.shields.io/badge/Python-3.12%20FastAPI%20Orchestrator-3b82f6?style=flat-square&logo=python&logoColor=white)](crew-orchestrator/)
 [![Docker](https://img.shields.io/badge/Docker-9%20Hardened%20Services-0ea5e9?style=flat-square&logo=docker&logoColor=white)](compose.yaml)
-[![Tests](https://img.shields.io/badge/Tests-152%20Python%20%2B%20Rust%20Unit-22c55e?style=flat-square)](crew-orchestrator/test_web.py)
+[![Tests](https://img.shields.io/badge/Tests-191%20Python%20%2B%20Rust%20Unit-22c55e?style=flat-square)](crew-orchestrator/test_web.py)
 [![Security](https://img.shields.io/badge/Sandbox-Offline%20%7C%20Read--Only%20%7C%20ZDR-8b5cf6?style=flat-square)](SECURITY.md)
 
 <br />
@@ -116,7 +116,8 @@ flowchart TB
 
 | Module | Capacités principales |
 |---|---|
-| **🤖 Agent Universel Autonome** (`crew-orchestrator/`) | Boucle fermée multi-cycles, `write_file`, `patch_file`, `replace_lines`, `ast_outline`, `repo_map`, `search_code`, coupe-circuits anti-boucle & anti-hallucination, escalade adaptative de modèles. |
+| **🤖 Agent Universel Autonome** (`crew-orchestrator/`) | Boucle fermée multi-cycles, `write_file`, `patch_file`, `replace_lines`, `ast_outline`, `repo_map`, `search_code`, compactage de schémas (-30 % de tokens), coupe-circuits anti-boucle & escalade adaptative. |
+| **⚡ Commandes Locales `0 €` & Budgets** (`nova_support.py`, `nova_delivery.py`) | Commandes instantanées sans appel LLM (`/aide`, `/reseau`, `/journaux`, `/droits`, `/outils`, `/securite`, `/diagnostic`, `/details`), plafond strict `/budget <N>`, résumés Dev concis + test parcours panier Chromium hors-ligne. |
 | **🎨 Studio 3D & Rust/WASM** (`vendor/nova3d.min.js`) | Moteur procédural 3D intégré hors-ligne (textures PBR, humains/animaux articulés, pistes, bâtiments, ciels) + compilation `cargo build --target wasm32-unknown-unknown` avec injection automatique `{{NOVA_WASM:...}}`. |
 | **🌐 Clonage & Refonte Multi-Pages** (`site_cloner.py`) | Capture Chromium réelle d'un site (styles, polices, images locales, méga-menus, sous-pages) et assemblage d'un miroir navigable 100 % compatible CSP sandbox. |
 | **🛡️ CyberShield Défensif** (`cyber_shield.py`) | Scanner statique 21+ règles OWASP/CWE + AST Python, audit réseau passif anti-SSRF (DNS/SPF/DMARC/CAA, TLS 1.3, en-têtes HTTP/CSP/CORS), auto-apprentissage permanent des règles de sécurité. |
@@ -230,7 +231,10 @@ Nova/
 │   ├── streaming_sre.py          # Sondes HLS/DASH & diagnostic lecteur Chromium
 │   ├── self_learning.py          # Auto-apprentissage persistant (Redis)
 │   ├── vision_engine.py          # Analyse d'images & vidéos de référence
-│   └── test_web.py               # Suite de 152 tests automatisés
+│   ├── nova_support.py           # Commandes locales 0 €, rédaction secrets Chat & compactage schémas
+│   ├── nova_delivery.py          # Cadrage Dev, résumés concis (/details) & recette panier Chromium
+│   ├── test_web.py               # Suite principale de 152 tests automatisés
+│   └── test_nova.py              # Suite de 39 tests (Chat résilient, commandes locales & parcours)
 ├── rust-tools/                   # API outils haute performance & Sandbox hors-ligne (Rust)
 │   └── src/                      # main.rs, bin/dev_sandbox.rs, preview.rs, plugins.rs, ssh_ops.rs, security.rs
 ├── rust-ui/                      # Interface Web Workbench + SSE + PostgreSQL (Rust Axum)
@@ -245,7 +249,7 @@ Nova/
 
 ## 🧪 Tests & Vérification
 
-La suite automatisée couvre **152 tests Python** (`44` `unittest` + `108` tests d'intégration/régression) et les tests unitaires Rust (`rust-tools`, `rust-ui`, `wasm-plugins`) :
+La suite automatisée couvre **191 tests Python** (`39` dans `test_nova.py` + `152` dans `test_web.py`) et les tests unitaires Rust (`rust-tools`, `rust-ui`, `wasm-plugins`) :
 
 ```bash
 # Tests Python (zéro SyntaxWarning)
@@ -256,7 +260,7 @@ python3 -W error::SyntaxWarning -m py_compile crew-orchestrator/*.py
 (cd rust-ui && cargo test)
 ```
 
-Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour la commande complète d'exécution des 152 tests et [`SECURITY.md`](SECURITY.md) pour le détail complet du modèle de sécurité.
+Consultez [`CONTRIBUTING.md`](CONTRIBUTING.md) pour la commande complète d'exécution des 191 tests et [`SECURITY.md`](SECURITY.md) pour le détail complet du modèle de sécurité.
 
 ---
 

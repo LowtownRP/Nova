@@ -303,6 +303,7 @@ def run_autonomous_browser_qa(
     sensitive: bool = False,
     timeout_secs: float = 36.0,
     reference_screenshot_b64: str = "",
+    journey: str = "",
 ) -> dict[str, Any]:
     """Run real headless Chromium runtime, interaction, responsive, pixel-blank & Vision QA on bundled HTML."""
     t0 = time.time()
@@ -321,6 +322,7 @@ def run_autonomous_browser_qa(
     desktop_metrics: dict[str, Any] = {}
     mobile_overflow = False
     shot_info: dict[str, Any] = {}
+    journey_result = {}
 
     try:
         with _SingleHtmlServer(bundled_html.encode("utf-8")) as local_url:
@@ -333,7 +335,11 @@ def run_autonomous_browser_qa(
                 _is_mirror = 'data-nova-mirror="1"' in (bundled_html[:1500] if bundled_html else "")
                 _vp = {"width": 1440, "height": 900} if _is_mirror else {"width": 1280, "height": 800}
                 try:
-                    ctx = browser.new_context(viewport=_vp, device_scale_factor=1, user_agent=_DESKTOP_CHROME_UA)
+                    ctx = browser.new_context(viewport=_vp, device_scale_factor=1, user_agent=_DESKTOP_CHROME_UA,
+                                              **({"service_workers":"block"} if journey else {}))
+                    if journey:
+                        # The disposable cart rehearsal never sends form submissions or external requests.
+                        ctx.route("**/*",lambda route: route.continue_() if route.request.url==local_url and route.request.method=="GET" else route.abort())
                     page = ctx.new_page()
                     page.set_default_timeout(int(min(22000, timeout_secs * 650)))
                     page.add_init_script("""(() => {
@@ -375,7 +381,8 @@ def run_autonomous_browser_qa(
                         else:
                             route.abort("blockedbyclient")
 
-                    page.route("**/*", _route_filter)
+                    if not journey:
+                        page.route("**/*", _route_filter)
                     page.on("pageerror", lambda err: page_errors.append((getattr(err, "stack", None) or str(err) or "").strip()[:420]))
                     page.on(
                         "console",
@@ -493,7 +500,7 @@ def run_autonomous_browser_qa(
 
                     # On cloned mirrors, capture the untouched initial homepage FIRST so Side-by-Side Vision
                     # compares apples-to-apples against the live reference capture before probing interactive clicks.
-                    if _is_mirror:
+                    if _is_mirror or journey == "cart":
                         png_desktop = page.screenshot(type="png", full_page=False, animations="disabled", timeout=22000)
                         shot_info = _analyze_screenshot_png(png_desktop, max_width=1024, quality=78)
 
@@ -502,6 +509,14 @@ def run_autonomous_browser_qa(
                     picked = [b for b in btns if _SAFE_BTN_ALLOW.search(b.get("text") or "") and not _UNSAFE_BTN_DENY.search(b.get("text") or "")]
                     if not picked:
                         picked = [b for b in btns if b.get("text") and not _UNSAFE_BTN_DENY.search(b.get("text") or "")]
+                    if journey=="cart":
+                        from nova_delivery import cart_check
+                        ctx.set_offline(True)
+                        passed, detail = cart_check(page)
+                        journey_result = {"passed":passed,"detail":detail}
+                        if passed:
+                            interactions_tested.append("panier, ajout et retrait")
+                        picked = []
                     for b in picked[:3]:
                         try:
                             loc = page.locator(f"#{b['id']}").first if b.get("id") and re.fullmatch(r"[A-Za-z][\w-]*", b["id"]) else page.get_by_role("button", name=b["text"]).first
@@ -513,7 +528,7 @@ def run_autonomous_browser_qa(
                             pass
 
                     # If a start overlay was dismissed by clicking Play/Start, wait 350ms for gameplay/scene frames
-                    if not _is_mirror:
+                    if not _is_mirror and journey != "cart":
                         page.wait_for_timeout(350)
                         if not desktop_metrics.get("hasWebGL"):
                             try:
@@ -566,6 +581,11 @@ def run_autonomous_browser_qa(
 
     # Build deterministic blocking bugs ONLY for real proven defects
     blocking_bugs: list[dict[str, str]] = []
+    if journey:
+        from nova_delivery import check_issue
+        issue = check_issue(journey,journey_result)
+        if issue:
+            blocking_bugs.append(issue)
     real_js_errs = [e for e in (page_errors + console_errors) if e and not _BENIGN_CONSOLE_PAT.search(e)]
     # Deduplicate errors
     seen_e: set[str] = set()
@@ -757,6 +777,7 @@ def run_autonomous_browser_qa(
         "has_visible_nan": bool(desktop_metrics.get("hasVisibleNaN")),
         "desktop_overflow": desktop_overflow,
         "mobile_overflow": mobile_overflow,
+        "journey_result": journey_result,
         "canvas_count": int(desktop_metrics.get("canvasCount") or 0),
         "interactions_tested": interactions_tested,
         "visual_score": v_score,
